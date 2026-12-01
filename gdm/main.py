@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI):
         recovered = tempo.recover_after_restart(db)
         if recovered:
             log.warning("Riprese %s gare rimaste in corso alla chiusura del programma", recovered)
+        auth.pulizia_inattivita(db)  # programma rimasto spento a lungo: prima che qualcuno possa collegarsi
     finally:
         db.close()
     asyncio.create_task(broadcast_loop())
@@ -240,13 +241,15 @@ def _backup_automatici():
     db = SessionLocal()
     try:
         backup.pianificatore.esegui(db)
+        auth.pulizia_inattivita(db)  # 24 ore senza attività dei dispositivi: password cancellata, tutti scollegati
     finally:
         db.close()
 
 
 async def backup_loop():
     """Ogni 2 secondi: backup a ogni minuto delle gare in corso, backup definitivo delle gare terminate,
-    pulizia all'archiviazione (vedi backup.py). In un thread, per non fermare le pagine mentre scrive."""
+    pulizia all'archiviazione (vedi backup.py); password e accessi cancellati dopo 24 ore senza attività
+    (vedi auth.py). In un thread, per non fermare le pagine mentre scrive."""
     while True:
         await asyncio.sleep(2)
         try:

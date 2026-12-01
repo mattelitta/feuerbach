@@ -100,6 +100,8 @@ async def admin_home(request: Request, db: Session = Depends(get_db)):
         "https_port": getattr(request.app.state, "https_port", None) or 8443,
         "impronta": tls.fingerprint(),
         "access_password_set": auth.password_is_set(db),
+        "scadenza_password": auth.scadenza_inattivita(db),
+        "pulizia_password": auth.ultima_pulizia(db),
         "min_password": auth.MIN_PASSWORD,
         "sessioni": [{"s": s, "browser": _descrivi_browser(s.user_agent),
                       "ruolo": auth.ROLE_LABELS.get(s.role, s.role)} for s in sessioni],

@@ -27,6 +27,9 @@
   <div class="flex flex-wrap items-center gap-3">
     {% if access_password_set %}
       <span class="text-sm text-blue-700 font-medium">Password di accesso impostata.</span>
+    {% elif pulizia_password %}
+      <span class="text-sm text-red-700 font-medium">Password cancellata il {{ data_ora_locale(pulizia_password) }}, dopo 24 ore
+        senza attività dei dispositivi: per collegarli impostarne una nuova.</span>
     {% else %}
       <span class="text-sm text-red-700 font-medium">Nessuna password: gli altri dispositivi non possono accedere.</span>
     {% endif %}
@@ -38,6 +41,10 @@
         {% if access_password_set %}Cambia{% else %}Imposta{% endif %}
       </button>
     </form>
+    {% if scadenza_password %}
+    <span class="text-xs text-blue-700 basis-full">Dopo 24 ore senza attività dei dispositivi la password viene cancellata
+      e tutti vengono scollegati: se nessuno si collega, succederà il {{ data_ora_locale(scadenza_password) }}.</span>
+    {% endif %}
   </div>
 </div>
 

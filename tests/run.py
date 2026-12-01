@@ -29,6 +29,7 @@ TESTS = [
     ("Calcolo dei punteggi", "tests/test_data.py", False, True),
     ("Migrazioni del database", "tests/test_migrazioni.py", False, True),
     ("Accesso dei dispositivi", "tests/test_accesso.py", True, True),
+    ("Password dopo 24 ore di inattività", "tests/test_inattivita.py", True, True),
     ("Storico consegne", "tests/test_consegne.py", True, True),
     ("Consegne aggiunte dall'Admin", "tests/test_consegna_admin.py", True, True),
     ("Inserimenti non validi", "tests/test_input.py", True, True),

@@ -7,6 +7,8 @@
   Oggi c'è solo 'completo' (Inserimento e Display), ma i controlli passano già tutti da
   `session_allows`, così gli accessi parziali futuri si aggiungono qui.
 - Tentativi di accesso limitati per indirizzo e in totale (vedi LoginLimiter).
+- Dopo 24 ore senza attività dei dispositivi la password viene cancellata e tutti i dispositivi scollegati
+  (vedi pulizia_inattivita): una password rimasta da una gara precedente non apre più nulla.
 """
 import hashlib
 import hmac
@@ -19,6 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fastapi import Request
+from sqlalchemy import func
 
 from gdm.database import SessionLocal
 from gdm.models import AccessSession, Setting
@@ -31,6 +34,9 @@ COOKIE_MAX_AGE = 30 * 24 * 3600
 LAST_SEEN_EVERY = 30                    # secondi tra un aggiornamento di last_seen e il successivo
 LOOPBACK = ("127.0.0.1", "::1")
 MIN_PASSWORD = 8
+INATTIVITA_MAX = timedelta(hours=24)   # senza attività dei dispositivi: password cancellata, tutti scollegati
+K_ATTIVITA = "ultima_attivita_accessi"  # impostazioni: ultima password impostata o accesso riuscito (UTC)
+K_PULIZIA = "pulizia_inattivita"        # impostazioni: quando la password è stata cancellata per inattività
 
 DEVICE_COOKIE = "dispositivo"
 DEVICE_COOKIE_MAX_AGE = 400 * 24 * 3600  # massimo consentito dai browser
@@ -108,6 +114,10 @@ def set_password(db, password: str):
     salt = secrets.token_hex(16)
     _set(db, "access_password_salt", salt)
     _set(db, "access_password_hash", _hash(password, salt))
+    _set(db, K_ATTIVITA, datetime.utcnow().isoformat())
+    pulizia = db.get(Setting, K_PULIZIA)
+    if pulizia is not None:
+        db.delete(pulizia)
     scollegati = db.query(AccessSession).delete()
     db.commit()
     _sessions.clear()
@@ -151,6 +161,7 @@ def create_session(db, request: Request, role: str = "completo", scope: dict | N
         device_id=getattr(request.state, "device_id", None),
     )
     db.add(s)
+    _set(db, K_ATTIVITA, datetime.utcnow().isoformat())
     db.commit()
     return token
 
@@ -186,6 +197,69 @@ def revoke_session(db, session_id: int):
         _sessions.pop(s.token_hash, None)
         db.delete(s)
         db.commit()
+
+
+# --- Pulizia dopo 24 ore senza attività ---
+
+def ultima_attivita(db) -> datetime | None:
+    """Ultima attività dei dispositivi: pagina aperta con l'accesso (last_seen, aggiornato ogni 30 s),
+    accesso riuscito o password impostata. L'uso dell'Admin sul computer server non conta."""
+    valori = []
+    v = _get(db, K_ATTIVITA)
+    if v:
+        try:
+            valori.append(datetime.fromisoformat(v))
+        except ValueError:
+            pass
+    m = db.query(func.max(AccessSession.last_seen)).scalar()
+    if m:
+        valori.append(m)
+    return max(valori) if valori else None
+
+
+def scadenza_inattivita(db) -> datetime | None:
+    """Quando password e accessi verranno cancellati se nessun dispositivo li usa (None senza password)."""
+    if not password_is_set(db):
+        return None
+    u = ultima_attivita(db)
+    return (u or datetime.utcnow()) + INATTIVITA_MAX
+
+
+def ultima_pulizia(db) -> datetime | None:
+    """Quando la password è stata cancellata per inattività (finché non se ne imposta una nuova)."""
+    v = _get(db, K_PULIZIA)
+    try:
+        return datetime.fromisoformat(v) if v else None
+    except ValueError:
+        return None
+
+
+def pulizia_inattivita(db, adesso: datetime | None = None) -> bool:
+    """Dopo INATTIVITA_MAX senza attività dei dispositivi cancella la password e scollega tutti.
+    Chiamata all'avvio del server (prima che qualcuno possa collegarsi) e poi ogni pochi secondi.
+    Ritorna True se ha cancellato qualcosa."""
+    adesso = adesso or datetime.utcnow()
+    if not password_is_set(db) and not db.query(AccessSession).count():
+        return False
+    u = ultima_attivita(db)
+    if u is None:
+        # password impostata da una versione precedente, senza data: le 24 ore partono da adesso
+        _set(db, K_ATTIVITA, adesso.isoformat())
+        db.commit()
+        return False
+    if adesso - u < INATTIVITA_MAX:
+        return False
+    scollegati = db.query(AccessSession).delete()
+    for chiave in ("access_password_hash", "access_password_salt"):
+        s = db.get(Setting, chiave)
+        if s is not None:
+            db.delete(s)
+    _set(db, K_PULIZIA, adesso.isoformat())
+    db.commit()
+    _sessions.clear()
+    events.add("Nessuna attività dei dispositivi per 24 ore: password cancellata"
+               + (f" e {scollegati} dispositivi scollegati" if scollegati else ""))
+    return True
 
 
 def revoke_all(db):

@@ -138,6 +138,10 @@ computer server). Finché la password non è impostata, gli altri dispositivi no
   finché il dispositivo la usa, scade dopo 30 giorni di inattività). In *Dispositivi collegati*
   (home Admin) si vedono indirizzo, browser e ultima attività di ciascuno e si può scollegare un
   singolo dispositivo o tutti. Cambiando la password vengono scollegati tutti.
+- **Password cancellata dopo 24 ore di inattività.** Se per 24 ore nessun dispositivo usa l'accesso
+  (nessuna pagina aperta, nessun nuovo accesso), la password viene cancellata e tutti i dispositivi
+  scollegati, anche se il programma è rimasto spento: una password della gara precedente non apre più
+  nulla. La home Admin mostra quando succederà; per la gara successiva se ne imposta una nuova.
 - **Tentativi limitati.** Dopo 5 password errate un indirizzo è bloccato per un minuto (poi per
   tempi crescenti); con molti errori da più indirizzi gli accessi sono sospesi per un minuto. Durante
   un blocco è rifiutata anche la password giusta. I blocchi e gli eventi recenti compaiono in
