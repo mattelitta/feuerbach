@@ -142,6 +142,11 @@ check("telefono: moduli 'aggiungi' su più righe, finestre e menu che restano de
       and consegne.count("text-sm max-w-full") == 2
       and "w-[calc(100%_-_2rem)]" in (T / "base.html").read_text(encoding="utf-8")
       and "w-[calc(100%_-_2rem)]" in (T / "admin" / "gara.html").read_text(encoding="utf-8"))
+crea = (T / "admin" / "crea.html").read_text(encoding="utf-8")
+check("PC: parametri della gara su due colonne (crea e modifica), squadre e problemi affiancati",
+      all('max-w-2xl lg:max-w-6xl' in x and 'lg:grid-cols-2 lg:gap-x-10' in x and x.count("<section") == 3
+          and "<hr" not in x for x in (crea, modifica))
+      and '<div class="mt-6 grid gap-6 lg:grid-cols-2 items-start">' in modifica)
 st, _, api = req(f"/display/api/1/schermo/{disp}/stato")
 check("l'API del display dice se lo schermo è interno", st == 200 and '"internal":false' in api.replace(" ", ""))
 check("display: titoli delle viste uniformi e podio oro/argento/bronzo nella classifica finale",

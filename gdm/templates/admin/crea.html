@@ -1,117 +1,120 @@
 {% extends "base.html" %}
 {% block title %}Nuova gara — Admin{% endblock %}
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div class="max-w-2xl lg:max-w-6xl mx-auto">
   <h1 class="titolo-pagina mb-6">Nuova gara</h1>
   <form method="post" action="/admin/crea" class="bg-white rounded-lg border p-6 space-y-4">
 
-    <div class="grid grid-cols-2 gap-4">
-      <div class="col-span-2">
-        <label class="block text-sm font-medium mb-1">Nome gara</label>
-        <input name="name" required class="w-full border rounded px-3 py-2" placeholder="Gare a Squadre 2025">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Data <span class="text-gray-400 font-normal">(facoltativa)</span></label>
-        <input name="date" type="date" class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tema display</label>
-        <select name="display_theme" class="w-full border rounded px-3 py-2">
-          <option value="dark">Scuro</option>
-          <option value="light" selected>Chiaro (default)</option>
-        </select>
-      </div>
-    </div>
-
-    <hr class="my-2">
-    <h2 class="font-semibold text-gray-700">Parametri di punteggio</h2>
-
-    <div class="grid grid-cols-3 gap-4">
-      <div>
-        <label class="block text-sm font-medium mb-1">Valore iniziale problemi</label>
-        <input name="initial_value" type="number" value="40" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">n (squadre per blocco tempo)</label>
-        <input name="n" type="number" value="2" min="1" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">k (errori per valore)</label>
-        <input name="k" type="number" value="1" min="1" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Punteggio iniziale delle squadre</label>
-        <input name="starting_score" type="number" placeholder="Automatico: 10 × numero di problemi"
-               class="w-full border rounded px-3 py-2">
-        <p class="text-xs text-gray-500 mt-1">Lasciare vuoto per il valore automatico (10 punti per ogni problema).</p>
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Bonus prima consegna (virgola separati)</label>
-        <input name="first_delivery_bonuses" value="20,15,10,5,3" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Bonus full (virgola separati)</label>
-        <input name="full_bonuses" value="50,30,20,15,10" required class="w-full border rounded px-3 py-2">
-      </div>
-    </div>
-
-    <hr class="my-2">
-    <h2 class="font-semibold text-gray-700">Parametri temporali (minuti)</h2>
-
-    <div class="grid grid-cols-2 gap-4">
-      <div>
-        <label class="block text-sm font-medium mb-1">Durata gara</label>
-        <input name="duration_minutes" type="number" value="90" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tempo jolly</label>
-        <input name="jolly_time_minutes" type="number" value="30" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tempo domande sul testo <span class="text-gray-400 font-normal">(facoltativo)</span></label>
-        <input name="questions_minutes" type="number" min="1" value="30" placeholder="es. 30"
-               class="w-full border rounded px-3 py-2">
-        <p class="text-xs text-gray-500 mt-1">Minuti dalla partenza. Non cambia nulla nella gara: il tempo rimanente
-          si vede nella pagina Admin e in quella degli inseritori. Vuoto se non previsto.</p>
-      </div>
-      <div class="col-span-2">
-        <label class="block text-sm font-medium mb-1">Jolly nei display</label>
-        <select name="jolly_reveal" class="w-full border rounded px-3 py-2">
-          <option value="immediate" selected>Visibili appena inseriti (default)</option>
-          <option value="deadline">Tutti insieme alla chiusura dei jolly</option>
-        </select>
-        <p class="text-xs text-gray-500 mt-1">Con la seconda scelta, fino alla chiusura i display contano i punti
-          senza il raddoppio del jolly, che altrimenti lo rivelerebbe. Admin e inseritori vedono sempre tutto.</p>
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Minuto soglia (valori si bloccano)</label>
-        <input name="threshold_minute" type="number" value="70" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Minuto oscuramento classifica</label>
-        <input name="blackout_minute" type="number" value="60" required class="w-full border rounded px-3 py-2">
-      </div>
-    </div>
-
-    <hr class="my-2">
-    <h2 class="font-semibold text-gray-700">Classifica</h2>
-
-    <div class="grid grid-cols-2 gap-4">
-      <div x-data="{ qualificazione: false }">
-        <label class="flex items-center gap-2 text-sm font-medium mb-2 cursor-pointer select-none">
-          <input type="checkbox" value="1" name="qualificazione" x-model="qualificazione" class="w-4 h-4">
-          Gara a qualificazione
-        </label>
-        <div x-show="qualificazione" x-cloak>
-          <label class="block text-sm font-medium mb-1">Quante squadre si qualificano</label>
-          <input name="num_qualified" type="number" min="1" value="" placeholder="es. 3"
-                 :disabled="!qualificazione" :required="qualificazione" class="w-full border rounded px-3 py-2">
+    <div class="grid gap-4 lg:grid-cols-2 lg:gap-x-10 items-start">
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="block text-sm font-medium mb-1">Nome gara</label>
+            <input name="name" required class="w-full border rounded px-3 py-2" placeholder="Gare a Squadre 2025">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Data <span class="text-gray-400 font-normal">(facoltativa)</span></label>
+            <input name="date" type="date" class="w-full border rounded px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Tema display</label>
+            <select name="display_theme" class="w-full border rounded px-3 py-2">
+              <option value="dark">Scuro</option>
+              <option value="light" selected>Chiaro (default)</option>
+            </select>
+          </div>
         </div>
-        <p x-show="!qualificazione" class="text-xs text-gray-500">Nessuna linea delle qualificate in classifica.</p>
+        <section class="space-y-4 pt-4 border-t">
+          <h2 class="font-semibold text-gray-700">Parametri di punteggio</h2>
+          <div class="grid grid-cols-3 gap-4 items-end">
+            <div>
+              <label class="block text-sm font-medium mb-1">Valore iniziale problemi</label>
+              <input name="initial_value" type="number" value="40" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">n (squadre per blocco tempo)</label>
+              <input name="n" type="number" value="2" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">k (errori per valore)</label>
+              <input name="k" type="number" value="1" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Punteggio iniziale delle squadre</label>
+              <input name="starting_score" type="number" placeholder="Automatico: 10 × numero di problemi"
+                     class="w-full border rounded px-3 py-2">
+              <p class="text-xs text-gray-500 mt-1">Lasciare vuoto per il valore automatico (10 punti per ogni problema).</p>
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Bonus prima consegna (virgola separati)</label>
+              <input name="first_delivery_bonuses" value="20,15,10,5,3" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Bonus full (virgola separati)</label>
+              <input name="full_bonuses" value="50,30,20,15,10" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
       </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Posizioni da rivelare (classifica finale)</label>
-        <input name="final_reveal_count" type="number" value="3" min="1" required class="w-full border rounded px-3 py-2">
+      <div class="space-y-4">
+        <section class="space-y-4 pt-4 border-t lg:border-t-0 lg:pt-0">
+          <h2 class="font-semibold text-gray-700">Parametri temporali (minuti)</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium mb-1">Durata gara</label>
+              <input name="duration_minutes" type="number" value="90" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Tempo jolly</label>
+              <input name="jolly_time_minutes" type="number" value="30" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Tempo domande sul testo <span class="text-gray-400 font-normal">(facoltativo)</span></label>
+              <input name="questions_minutes" type="number" min="1" value="30" placeholder="es. 30"
+                     class="w-full border rounded px-3 py-2">
+              <p class="text-xs text-gray-500 mt-1">Minuti dalla partenza. Non cambia nulla nella gara: il tempo rimanente
+                si vede nella pagina Admin e in quella degli inseritori. Vuoto se non previsto.</p>
+            </div>
+            <div class="col-span-2">
+              <label class="block text-sm font-medium mb-1">Jolly nei display</label>
+              <select name="jolly_reveal" class="w-full border rounded px-3 py-2">
+                <option value="immediate" selected>Visibili appena inseriti (default)</option>
+                <option value="deadline">Tutti insieme alla chiusura dei jolly</option>
+              </select>
+              <p class="text-xs text-gray-500 mt-1">Con la seconda scelta, fino alla chiusura i display contano i punti
+                senza il raddoppio del jolly, che altrimenti lo rivelerebbe. Admin e inseritori vedono sempre tutto.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Minuto soglia (valori si bloccano)</label>
+              <input name="threshold_minute" type="number" value="70" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Minuto oscuramento classifica</label>
+              <input name="blackout_minute" type="number" value="60" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
+        <section class="space-y-4 pt-4 border-t">
+          <h2 class="font-semibold text-gray-700">Classifica</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <div x-data="{ qualificazione: false }">
+              <label class="flex items-center gap-2 text-sm font-medium mb-2 cursor-pointer select-none">
+                <input type="checkbox" value="1" name="qualificazione" x-model="qualificazione" class="w-4 h-4">
+                Gara a qualificazione
+              </label>
+              <div x-show="qualificazione" x-cloak>
+                <label class="block text-sm font-medium mb-1">Quante squadre si qualificano</label>
+                <input name="num_qualified" type="number" min="1" value="" placeholder="es. 3"
+                       :disabled="!qualificazione" :required="qualificazione" class="w-full border rounded px-3 py-2">
+              </div>
+              <p x-show="!qualificazione" class="text-xs text-gray-500">Nessuna linea delle qualificate in classifica.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Posizioni da rivelare (classifica finale)</label>
+              <input name="final_reveal_count" type="number" value="3" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
       </div>
     </div>
 

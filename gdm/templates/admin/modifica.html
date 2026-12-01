@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Modifica {{ comp.name }} — Admin{% endblock %}
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div class="max-w-2xl lg:max-w-6xl mx-auto">
   <div class="flex items-center justify-between mb-6">
     <h1 class="titolo-pagina">Modifica parametri — {{ comp.name }}</h1>
     <a href="/admin/gara/{{ comp.id }}" class="text-sm text-gray-500 hover:underline">← Torna alla gara</a>
@@ -22,118 +22,125 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4">
-      <div class="col-span-2">
-        <label class="block text-sm font-medium mb-1">Nome gara</label>
-        <input name="name" value="{{ comp.name }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Data <span class="text-gray-400 font-normal">(facoltativa)</span></label>
-        <input name="date" type="date" value="{{ comp.date }}" class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tema display</label>
-        <select name="display_theme" class="w-full border rounded px-3 py-2">
-          <option value="dark" {% if comp.display_theme != 'light' %}selected{% endif %}>Scuro</option>
-          <option value="light" {% if comp.display_theme == 'light' %}selected{% endif %}>Chiaro (default, proiezione)</option>
-        </select>
-      </div>
-    </div>
-
-    <hr>
-    <h2 class="font-semibold text-gray-700">Parametri di punteggio</h2>
-    <div class="grid grid-cols-3 gap-4">
-      <div>
-        <label class="block text-sm font-medium mb-1">Valore iniziale</label>
-        <input name="initial_value" type="number" value="{{ comp.initial_value }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">n</label>
-        <input name="n" type="number" value="{{ comp.n }}" min="1" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">k</label>
-        <input name="k" type="number" value="{{ comp.k }}" min="1" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Punteggio iniziale delle squadre</label>
-        <input name="starting_score" type="number"
-               value="{{ comp.starting_score if comp.starting_score is not none else '' }}"
-               placeholder="Automatico: 10 × {{ comp.problems|length }} problemi = {{ 10 * comp.problems|length }}"
-               class="w-full border rounded px-3 py-2">
-        <p class="text-xs text-gray-500 mt-1">Lasciare vuoto per il valore automatico (10 punti per ogni problema).</p>
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Bonus prima consegna</label>
-        <input name="first_delivery_bonuses" value="{{ comp.first_delivery_bonuses|join(',') }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div class="col-span-3">
-        <label class="block text-sm font-medium mb-1">Bonus full</label>
-        <input name="full_bonuses" value="{{ comp.full_bonuses|join(',') }}" required class="w-full border rounded px-3 py-2">
-      </div>
-    </div>
-
-    <hr>
-    <h2 class="font-semibold text-gray-700">Parametri temporali (minuti)</h2>
-    <div class="grid grid-cols-2 gap-4">
-      <div>
-        <label class="block text-sm font-medium mb-1">Durata gara</label>
-        <input name="duration_minutes" type="number" value="{{ comp.duration_minutes }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tempo jolly</label>
-        <input name="jolly_time_minutes" type="number" value="{{ comp.jolly_time_minutes }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Tempo domande sul testo <span class="text-gray-400 font-normal">(facoltativo)</span></label>
-        <input name="questions_minutes" type="number" min="1" value="{{ comp.questions_minutes or '' }}" placeholder="es. 30"
-               class="w-full border rounded px-3 py-2">
-        <p class="text-xs text-gray-500 mt-1">Minuti dalla partenza. Non cambia nulla nella gara: il tempo rimanente
-          si vede nella pagina Admin e in quella degli inseritori. Vuoto se non previsto.</p>
-      </div>
-      <div class="col-span-2">
-        <label class="block text-sm font-medium mb-1">Jolly nei display</label>
-        <select name="jolly_reveal" class="w-full border rounded px-3 py-2">
-          <option value="immediate"{% if comp.jolly_reveal != 'deadline' %} selected{% endif %}>Visibili appena inseriti (default)</option>
-          <option value="deadline"{% if comp.jolly_reveal == 'deadline' %} selected{% endif %}>Tutti insieme alla chiusura dei jolly</option>
-        </select>
-        <p class="text-xs text-gray-500 mt-1">Con la seconda scelta, fino alla chiusura i display contano i punti
-          senza il raddoppio del jolly, che altrimenti lo rivelerebbe. Admin e inseritori vedono sempre tutto.</p>
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Minuto soglia</label>
-        <input name="threshold_minute" type="number" value="{{ comp.threshold_minute }}" required class="w-full border rounded px-3 py-2">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Minuto oscuramento</label>
-        <input name="blackout_minute" type="number" value="{{ comp.blackout_minute }}" required class="w-full border rounded px-3 py-2">
-      </div>
-    </div>
-
-    <hr>
-    <h2 class="font-semibold text-gray-700">Classifica</h2>
-    <div class="grid grid-cols-2 gap-4">
-      <div x-data="{ qualificazione: {{ 'true' if comp.num_qualified else 'false' }} }">
-        <label class="flex items-center gap-2 text-sm font-medium mb-2 cursor-pointer select-none">
-          <input type="checkbox" value="1" name="qualificazione" x-model="qualificazione" class="w-4 h-4">
-          Gara a qualificazione
-        </label>
-        <div x-show="qualificazione" x-cloak>
-          <label class="block text-sm font-medium mb-1">Quante squadre si qualificano</label>
-          <input name="num_qualified" type="number" min="1" value="{{ comp.num_qualified or '' }}" placeholder="es. 3"
-                 :disabled="!qualificazione" :required="qualificazione" class="w-full border rounded px-3 py-2">
+    <div class="grid gap-4 lg:grid-cols-2 lg:gap-x-10 items-start">
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="block text-sm font-medium mb-1">Nome gara</label>
+            <input name="name" value="{{ comp.name }}" required class="w-full border rounded px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Data <span class="text-gray-400 font-normal">(facoltativa)</span></label>
+            <input name="date" type="date" value="{{ comp.date }}" class="w-full border rounded px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Tema display</label>
+            <select name="display_theme" class="w-full border rounded px-3 py-2">
+              <option value="dark" {% if comp.display_theme != 'light' %}selected{% endif %}>Scuro</option>
+              <option value="light" {% if comp.display_theme == 'light' %}selected{% endif %}>Chiaro (default, proiezione)</option>
+            </select>
+          </div>
         </div>
-        <p x-show="!qualificazione" class="text-xs text-gray-500">Nessuna linea delle qualificate in classifica.</p>
+        <section class="space-y-4 pt-4 border-t">
+          <h2 class="font-semibold text-gray-700">Parametri di punteggio</h2>
+          <div class="grid grid-cols-3 gap-4 items-end">
+            <div>
+              <label class="block text-sm font-medium mb-1">Valore iniziale</label>
+              <input name="initial_value" type="number" value="{{ comp.initial_value }}" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">n</label>
+              <input name="n" type="number" value="{{ comp.n }}" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">k</label>
+              <input name="k" type="number" value="{{ comp.k }}" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Punteggio iniziale delle squadre</label>
+              <input name="starting_score" type="number"
+                     value="{{ comp.starting_score if comp.starting_score is not none else '' }}"
+                     placeholder="Automatico: 10 × {{ comp.problems|length }} problemi = {{ 10 * comp.problems|length }}"
+                     class="w-full border rounded px-3 py-2">
+              <p class="text-xs text-gray-500 mt-1">Lasciare vuoto per il valore automatico (10 punti per ogni problema).</p>
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Bonus prima consegna</label>
+              <input name="first_delivery_bonuses" value="{{ comp.first_delivery_bonuses|join(',') }}" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div class="col-span-3">
+              <label class="block text-sm font-medium mb-1">Bonus full</label>
+              <input name="full_bonuses" value="{{ comp.full_bonuses|join(',') }}" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
       </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Posizioni da rivelare</label>
-        <input name="final_reveal_count" type="number" value="{{ comp.final_reveal_count }}" min="1" required class="w-full border rounded px-3 py-2">
+      <div class="space-y-4">
+        <section class="space-y-4 pt-4 border-t lg:border-t-0 lg:pt-0">
+          <h2 class="font-semibold text-gray-700">Parametri temporali (minuti)</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium mb-1">Durata gara</label>
+              <input name="duration_minutes" type="number" value="{{ comp.duration_minutes }}" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Tempo jolly</label>
+              <input name="jolly_time_minutes" type="number" value="{{ comp.jolly_time_minutes }}" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Tempo domande sul testo <span class="text-gray-400 font-normal">(facoltativo)</span></label>
+              <input name="questions_minutes" type="number" min="1" value="{{ comp.questions_minutes or '' }}" placeholder="es. 30"
+                     class="w-full border rounded px-3 py-2">
+              <p class="text-xs text-gray-500 mt-1">Minuti dalla partenza. Non cambia nulla nella gara: il tempo rimanente
+                si vede nella pagina Admin e in quella degli inseritori. Vuoto se non previsto.</p>
+            </div>
+            <div class="col-span-2">
+              <label class="block text-sm font-medium mb-1">Jolly nei display</label>
+              <select name="jolly_reveal" class="w-full border rounded px-3 py-2">
+                <option value="immediate"{% if comp.jolly_reveal != 'deadline' %} selected{% endif %}>Visibili appena inseriti (default)</option>
+                <option value="deadline"{% if comp.jolly_reveal == 'deadline' %} selected{% endif %}>Tutti insieme alla chiusura dei jolly</option>
+              </select>
+              <p class="text-xs text-gray-500 mt-1">Con la seconda scelta, fino alla chiusura i display contano i punti
+                senza il raddoppio del jolly, che altrimenti lo rivelerebbe. Admin e inseritori vedono sempre tutto.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Minuto soglia</label>
+              <input name="threshold_minute" type="number" value="{{ comp.threshold_minute }}" required class="w-full border rounded px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Minuto oscuramento</label>
+              <input name="blackout_minute" type="number" value="{{ comp.blackout_minute }}" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
+        <section class="space-y-4 pt-4 border-t">
+          <h2 class="font-semibold text-gray-700">Classifica</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <div x-data="{ qualificazione: {{ 'true' if comp.num_qualified else 'false' }} }">
+              <label class="flex items-center gap-2 text-sm font-medium mb-2 cursor-pointer select-none">
+                <input type="checkbox" value="1" name="qualificazione" x-model="qualificazione" class="w-4 h-4">
+                Gara a qualificazione
+              </label>
+              <div x-show="qualificazione" x-cloak>
+                <label class="block text-sm font-medium mb-1">Quante squadre si qualificano</label>
+                <input name="num_qualified" type="number" min="1" value="{{ comp.num_qualified or '' }}" placeholder="es. 3"
+                       :disabled="!qualificazione" :required="qualificazione" class="w-full border rounded px-3 py-2">
+              </div>
+              <p x-show="!qualificazione" class="text-xs text-gray-500">Nessuna linea delle qualificate in classifica.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Posizioni da rivelare</label>
+              <input name="final_reveal_count" type="number" value="{{ comp.final_reveal_count }}" min="1" required class="w-full border rounded px-3 py-2">
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </form>
 
+  <div class="mt-6 grid gap-6 lg:grid-cols-2 items-start">
   <!-- Squadre -->
-  <div id="squadre" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4">
+  <div id="squadre" class="bg-white rounded-lg border p-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Squadre ({{ comp.teams|length }})</h2>
     <div class="space-y-1 mb-4">
       {% for team in comp.teams|sort(attribute='number') %}
@@ -170,7 +177,7 @@
   </div>
 
   <!-- Problemi -->
-  <div id="problemi" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4">
+  <div id="problemi" class="bg-white rounded-lg border p-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Problemi ({{ comp.problems|length }})</h2>
     <div class="space-y-1 mb-4">
       {% for prob in comp.problems|sort(attribute='number') %}
@@ -200,6 +207,7 @@
       <input name="answer" placeholder="Risposta" maxlength="4" class="border rounded px-2 py-1.5 tabular-nums" required>
       <button type="submit" class="btn btn-primario btn-sm col-span-2 sm:col-span-1">Aggiungi</button>
     </form>
+  </div>
   </div>
 </div>
 
