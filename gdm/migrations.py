@@ -81,6 +81,13 @@ def _message_columns(c):
     _add_column(c, "competitions", "message_text", "TEXT")
 
 
+def _logo_columns(c):
+    # Logo personalizzato della gara, solo per i display (vedi logo.py).
+    _add_column(c, "competitions", "logo", "BLOB")
+    _add_column(c, "competitions", "logo_type", "VARCHAR(40)")
+    _add_column(c, "competitions", "logo_version", "VARCHAR(16)")
+
+
 def _rotation_columns(c):
     _add_column(c, "displays", "rotation_enabled", "BOOLEAN DEFAULT 0")
     _add_column(c, "displays", "rotation_views_json", "TEXT")
@@ -110,6 +117,7 @@ MIGRATIONS = [
                                 "WHERE questions_minutes IS NULL AND duration_minutes > 30"),     # 16
     _uid_column,                                                                               # 17
     _message_columns,                                                                          # 18
+    _logo_columns,                                                                             # 19
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

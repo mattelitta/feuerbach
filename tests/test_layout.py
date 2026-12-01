@@ -91,6 +91,12 @@ for numero in range(5, 31):
     db("INSERT INTO teams (competition_id, number, name, city, is_guest) VALUES (1, ?, ?, 'Città', 0)",
        (numero, f"Liceo Scientifico {numero}"))
 req("/regia/1/display/aggiungi", {"name": "Proiettore"})
+# Logo dell'ente largo e basso (il caso più scomodo per la testata dei display)
+from io import BytesIO  # noqa: E402
+from PIL import Image  # noqa: E402
+_logo = BytesIO()
+Image.new("RGBA", (1200, 200), (16, 72, 140, 255)).save(_logo, "PNG")
+db("UPDATE competitions SET logo=?, logo_type='image/png', logo_version='prova' WHERE id=1", (_logo.getvalue(),))
 req("/regia/1/messaggio", {"titolo": "Premiazione nell'aula magna dell'Istituto Superiore Galileo Galilei",
                            "testo": "Si riprende alle 15:30.\nLe squadre sono pregate di restare ai loro tavoli."})
 DISPLAY = db("SELECT id FROM displays WHERE competition_id=1")[0][0]

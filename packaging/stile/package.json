@@ -1,0 +1,11 @@
+{
+  "name": "gare-di-mate-stile",
+  "private": true,
+  "description": "Compila lo stile Tailwind delle pagine (gdm/static/css/tailwind.css). Solo per lo sviluppo.",
+  "scripts": {
+    "compila": "tailwindcss -c tailwind.config.js -i tailwind.in.css -o ../../gdm/static/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

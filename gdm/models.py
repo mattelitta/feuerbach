@@ -2,7 +2,7 @@ import json
 import uuid
 from datetime import datetime, timedelta
 from sqlalchemy import (
-    Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, text
+    Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, func, text
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from gdm.database import Base
@@ -65,6 +65,11 @@ class Competition(Base):
     # Vista "Messaggio": scritta dalla regia, uguale per tutti i display della gara (None = nessun messaggio).
     message_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     message_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Logo personalizzato (es. dell'ente organizzatore), solo sui display al posto di quello del programma.
+    # Il contenuto si carica solo quando serve (deferred); tipo e impronta bastano per le pagine.
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    logo_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     # Final ranking reveal state
     revealed_positions: Mapped[int] = mapped_column(Integer, default=0)
@@ -99,6 +104,11 @@ class Competition(Base):
     @first_delivery_bonuses.setter
     def first_delivery_bonuses(self, value: list[int]):
         self.first_delivery_bonuses_json = json.dumps(value)
+
+    @property
+    def logo_url(self) -> str | None:
+        """Indirizzo del logo personalizzato (cambia con il logo), o None se la gara non ne ha uno."""
+        return f"/display/logo/{self.id}?v={self.logo_version}" if self.logo_type else None
 
     @property
     def effective_starting_score(self) -> int:

@@ -7,7 +7,8 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <script src="/static/vendor/tailwind.js?v={{ ver }}"></script>
+  {# Stile Tailwind compilato (packaging/stile): solo le classi usate nei template, niente calcoli nel browser. #}
+  <link rel="stylesheet" href="/static/css/tailwind.css?v={{ ver }}">
   <script defer src="/static/vendor/alpine.min.js?v={{ ver }}"></script>
   <style>
     [x-cloak] { display: none !important; }

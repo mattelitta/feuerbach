@@ -81,4 +81,19 @@ if REMOTE:
     req("/accesso", {"password": "segreta-123", "next": "/inserimento/"}, op=remoto, base=REMOTE)
     st, _, _ = req(PDF, op=remoto, base=REMOTE)
     check("dispositivo in rete: export non permesso", st in (303, 403))
+# Logo della gara in alto a destra di ogni intestazione
+from io import BytesIO  # noqa: E402
+from PIL import Image  # noqa: E402
+png = BytesIO()
+Image.new("RGB", (400, 120), (30, 58, 138)).save(png, "PNG")
+senza = len(re.findall(rb"/Subtype\s*/Image", contenuto))
+db("UPDATE competitions SET logo=?, logo_type='image/png', logo_version='prova' WHERE id=1", (png.getvalue(),))
+st, _, con_logo = scarica()
+check("PDF con il logo della gara (immagine nell'intestazione)",
+      st == 200 and senza == 0 and len(re.findall(rb"/Subtype\s*/Image", con_logo)) == 1, f"senza={senza}")
+db("UPDATE competitions SET logo=?, logo_type='image/png', logo_version='rotto' WHERE id=1", (b"non e un png",))
+st, _, rotto = scarica()
+check("logo che non si riesce a disegnare: il PDF si fa lo stesso, senza logo", st == 200 and rotto[:5] == b"%PDF-")
+if os.environ.get("GDM_PDF_OUT"):
+    Path(os.environ["GDM_PDF_OUT"]).with_suffix(".logo.pdf").write_bytes(con_logo)
 finish()

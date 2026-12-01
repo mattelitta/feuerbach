@@ -1,0 +1,4 @@
+/* Sorgente dello stile compilato (gdm/static/css/tailwind.css): basi di Tailwind e classi usate nei template. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

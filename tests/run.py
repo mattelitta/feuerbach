@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # (nome, script relativo alla radice, avviare il server?, incluso nella suite rapida?)
 TESTS = [
     ("Punteggi interi", "tests/test_interi.py", False, True),
+    ("Stile compilato", "tests/test_stile.py", False, True),
     ("Calcolo dei punteggi", "tests/test_data.py", False, True),
     ("Migrazioni del database", "tests/test_migrazioni.py", False, True),
     ("Accesso dei dispositivi", "tests/test_accesso.py", True, True),
@@ -85,7 +86,7 @@ def secondary_ip() -> str:
 def prepare_copy() -> Path:
     dest = Path(tempfile.mkdtemp(prefix="gdm-test-")) / "app"
     shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(
-        ".git", "venv", ".venv", "build", "dist", "__pycache__", "*.db", "*.log", "certificato", "dati"))
+        ".git", "venv", ".venv", "build", "dist", "__pycache__", "*.db", "*.log", "certificato", "dati", "node_modules"))
     return dest
 
 
@@ -147,7 +148,7 @@ def main():
         tls_port = free_port()
     remote_ip = secondary_ip()
     env = {**os.environ, "GDM_APP": str(app), "GDM_PORT": str(port), "GDM_TLS_PORT": str(tls_port),
-           "GDM_REMOTE_IP": remote_ip,
+           "GDM_REMOTE_IP": remote_ip, "GDM_SORGENTE": str(ROOT),
            "GDM_BASE": f"http://127.0.0.1:{port}", "PYTHONIOENCODING": "utf-8"}
     nome = f"filtrata '{args.k}'" if args.k else ("completa" if args.completa else "rapida")
     print(f"Suite {nome}: {len(selected)} gruppi di test")

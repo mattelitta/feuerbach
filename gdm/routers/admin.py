@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -380,6 +380,44 @@ async def admin_elimina(request: Request, comp_id: int, db: Session = Depends(ge
     return RedirectResponse("/admin/", status_code=303)
 
 
+# --- Logo della gara (solo display) ---
+def _torna_al_logo(comp_id: int, esito: str | None = None, errore: str | None = None) -> RedirectResponse:
+    query = f"?logo_esito={quote(esito)}" if esito else (f"?logo_errore={quote(errore)}" if errore else "")
+    return RedirectResponse(f"/admin/gara/{comp_id}/modifica{query}#logo", status_code=303)
+
+
+@router.post("/gara/{comp_id}/logo")
+async def admin_logo(request: Request, comp_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    from gdm import logo
+    require_localhost(request)
+    if (bloccata := _se_archiviata(comp_id, db)) is not None:
+        return bloccata
+    comp = db.get(Competition, comp_id)
+    if not comp:
+        raise HTTPException(status_code=404)
+    dati = await file.read(logo.MAX_BYTES + 1)
+    try:
+        contenuto, tipo = logo.prepara(dati)
+    except logo.LogoNonValido as e:
+        return _torna_al_logo(comp_id, errore=str(e))
+    comp.logo, comp.logo_type, comp.logo_version = contenuto, tipo, logo.versione(contenuto)
+    db.commit()
+    return _torna_al_logo(comp_id, esito="Logo caricato: i display lo mostrano al posto di quello di Gare di Mate.")
+
+
+@router.post("/gara/{comp_id}/logo/elimina")
+async def admin_logo_elimina(request: Request, comp_id: int, db: Session = Depends(get_db)):
+    require_localhost(request)
+    if (bloccata := _se_archiviata(comp_id, db)) is not None:
+        return bloccata
+    comp = db.get(Competition, comp_id)
+    if not comp:
+        raise HTTPException(status_code=404)
+    comp.logo = comp.logo_type = comp.logo_version = None
+    db.commit()
+    return _torna_al_logo(comp_id, esito="Logo tolto: i display mostrano di nuovo quello di Gare di Mate.")
+
+
 # --- Copy competition ---
 @router.post("/gara/{comp_id}/copia")
 async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_db)):
@@ -405,6 +443,7 @@ async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_
         final_reveal_count=orig.final_reveal_count,
         display_theme=orig.display_theme,
         jolly_reveal=orig.jolly_reveal,
+        logo=orig.logo, logo_type=orig.logo_type, logo_version=orig.logo_version,
         status="created",
     )
     db.add(new_comp)

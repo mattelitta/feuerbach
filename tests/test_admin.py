@@ -114,7 +114,7 @@ viewer = req(f"/display/1/schermo/{disp}")[2]
 check("schermo del display: nessuna modalità scura delle pagine di lavoro",
       viewer and "scuro.css" not in viewer and "gdm-tema" not in viewer)
 check("display: aspetto ufficiale (testata con logo, stato e tempo rimanente, carattere Inter a cifre tabulari)",
-      'class="testata ' in viewer and '<img src="/static/favicon.svg"' in viewer and ">Tempo rimanente<" in viewer
+      'class="testata ' in viewer and 'id="hdr-logo" src="/static/favicon.svg"' in viewer and ">Tempo rimanente<" in viewer
       and "/static/fonts/inter-latin-var.woff2" in viewer and "tabular-nums" in viewer
       and "font-family:monospace" not in viewer and "font-mono" not in viewer)
 api_t = json.loads(req(f"/display/api/1/schermo/{disp}/stato")[2])
@@ -291,7 +291,7 @@ check("foglio dello stile comune servito e collegato prima di quello scuro",
 versione = (APP / "VERSION").read_text(encoding="utf-8").strip()
 check("CSS e script con la versione nell'indirizzo (dopo un aggiornamento i browser non usano quelli vecchi)",
       f'tema.css?v={versione}"' in home and f'scuro.css?v={versione}"' in home and f'alpine.min.js?v={versione}"' in home
-      and f'tailwind.js?v={versione}"' in home)
+      and f'tailwind.css?v={versione}"' in home)
 check("tema chiaro: grigio chiaro più leggibile per suggerimenti e numeri (contrasto 4,3:1 invece di 2,5:1)",
       ":root .text-gray-400 { color: #737a86; }" in tema)
 with _ur.urlopen(BASE + "/static/fonts/inter-latin-var.woff2", timeout=10) as fnt:
@@ -344,4 +344,72 @@ check("regia: riquadro del messaggio e vista Messaggio tra quelle sceglibili e a
 req("/regia/1/messaggio", {"titolo": "", "testo": ""})
 check("messaggio cancellato: campi vuoti", json.loads(req(f"/display/api/1/schermo/{disp_m}/stato")[2])["message_title"] == ""
       and db("SELECT message_title, message_text FROM competitions WHERE id=1") == [(None, None)])
+# --- logo della gara: solo sui display (e nel PDF dei risultati) ---
+import urllib.error  # noqa: E402
+import uuid  # noqa: E402
+from io import BytesIO  # noqa: E402
+
+from PIL import Image  # noqa: E402
+from _util import opener  # noqa: E402
+
+
+def carica_logo(contenuto: bytes, nome: str = "logo.png") -> str:
+    confine = uuid.uuid4().hex
+    corpo = (f'--{confine}\r\nContent-Disposition: form-data; name="file"; filename="{nome}"\r\n'
+             "Content-Type: application/octet-stream\r\n\r\n").encode() + contenuto + f"\r\n--{confine}--\r\n".encode()
+    r = _ur.Request(BASE + "/admin/gara/1/logo", data=corpo, method="POST",
+                    headers={"Content-Type": f"multipart/form-data; boundary={confine}"})
+    try:
+        opener().open(r, timeout=15)
+    except urllib.error.HTTPError as e:
+        return urllib.parse.unquote(e.headers.get("location", ""))
+    return ""
+
+
+def scarica_logo(url: str):
+    try:
+        with _ur.urlopen(BASE + url, timeout=10) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, b""
+
+
+grande = BytesIO()
+Image.new("RGBA", (2400, 600), (30, 58, 138, 255)).save(grande, "PNG")
+loc = carica_logo(grande.getvalue())
+tipo, versione = db("SELECT logo_type, logo_version FROM competitions WHERE id=1")[0]
+url_logo = f"/display/logo/1?v={versione}"
+st, hd, dati = scarica_logo(url_logo)
+check("logo caricato: riscritto in PNG, rimpicciolito (lato massimo 1200 px), indirizzo con la sua impronta",
+      "logo_esito" in loc and tipo == "image/png" and st == 200 and hd["Content-Type"] == "image/png"
+      and Image.open(BytesIO(dati)).size == (1200, 300) and "immutable" in hd.get("Cache-Control", ""), loc)
+api_l = json.loads(req(f"/display/api/1/schermo/{disp_m}/stato")[2])
+viewer_l = req(f"/display/1/schermo/{disp_m}")[2]
+modifica_l = req("/admin/gara/1/modifica")[2]
+check("display: logo della gara nella testata (con il riquadro bianco sul tema scuro) e nelle schermate grandi",
+      api_l["logo_url"] == url_logo and f'src="{url_logo}"' in viewer_l and "logo-testata shrink-0 logo-ente" in viewer_l
+      and "function logoGrande(" in viewer_l and viewer_l.count("logoGrande(") >= 4
+      and 'body:not([data-theme="light"]) .logo-ente' in viewer_l)
+check("modifica: anteprima del logo sui due temi, Sostituisci e Togli",
+      modifica_l.count(f'src="{url_logo}"') == 2 and "Sostituisci il logo" in modifica_l and "Togli il logo" in modifica_l)
+check("le pagine di lavoro non usano il logo della gara (neanche come icona)",
+      url_logo not in req("/admin/gara/1")[2] and url_logo not in req("/inserimento/1")[2] and "logo/1" not in viewer_l.split("<body")[0])
+loc = carica_logo(b"questo non e un logo", "logo.png")
+check("file che non è un'immagine: rifiutato con un messaggio, logo precedente invariato",
+      "logo_errore=Formato non riconosciuto" in loc and db("SELECT logo_version FROM competitions WHERE id=1")[0][0] == versione, loc)
+svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" fill="#1e3a8a"/></svg>'
+carica_logo(svg, "logo.svg")
+versione_svg = db("SELECT logo_version FROM competitions WHERE id=1")[0][0]
+st, hd, dati = scarica_logo(f"/display/logo/1?v={versione_svg}")
+check("logo SVG: tenuto com'è, servito con una Content-Security-Policy che vieta script (sandbox)",
+      st == 200 and hd["Content-Type"].startswith("image/svg+xml") and dati == svg
+      and "sandbox" in hd.get("Content-Security-Policy", "") and "default-src 'none'" in hd.get("Content-Security-Policy", ""))
+req("/admin/gara/1/copia", {})
+copia_l = db("SELECT max(id) FROM competitions")[0][0]
+check("una copia della gara tiene il logo",
+      db(f"SELECT logo_version, length(logo) FROM competitions WHERE id={copia_l}") == [(versione_svg, len(svg))])
+loc = req("/admin/gara/1/logo/elimina", {})[1].get("location", "")
+check("togliere il logo: i display tornano a quello del programma",
+      db("SELECT logo_type FROM competitions WHERE id=1") == [(None,)] and scarica_logo(f"/display/logo/1?v={versione_svg}")[0] == 404
+      and json.loads(req(f"/display/api/1/schermo/{disp_m}/stato")[2])["logo_url"] == "" and "logo_esito" in loc)
 finish()

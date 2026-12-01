@@ -5,6 +5,7 @@ orizzontali, poi lo stato della gara
 (griglia squadre × problemi come nel display, in orizzontale, su più pagine se le squadre sono tante).
 """
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 
 from fpdf import FPDF
@@ -29,10 +30,14 @@ class ClassificaNonAggiornata(Exception):
     """La classifica finale salvata non corrisponde più ai punteggi attuali."""
 
 
+LOGO_W, LOGO_H = 40, 14  # riquadro del logo della gara in alto a destra (mm)
+
+
 class _PDF(FPDF):
-    def __init__(self, titolo: str):
+    def __init__(self, titolo: str, logo: bytes | None = None):
         super().__init__(orientation="P", unit="mm", format="A4")
         self.titolo = titolo
+        self.logo = logo  # logo personalizzato della gara (PNG o SVG), in alto a destra di ogni intestazione
         self.esportato = datetime.now().strftime("%d/%m/%Y %H:%M")
         self.unicode = all(p.exists() for p in _ARIAL.values())
         if self.unicode:
@@ -63,17 +68,35 @@ class _PDF(FPDF):
         self.cell(0, 5, self.t(f"Pagina {self.page_no()}"), align="R")
         self.set_text_color(0, 0, 0)
 
+    def _disegna_logo(self, y: float) -> bool:
+        """Logo della gara nel riquadro in alto a destra (proporzioni conservate). False se non c'è o se
+        il file non si riesce a disegnare (il PDF si fa comunque, senza logo)."""
+        if not self.logo:
+            return False
+        try:
+            self.image(BytesIO(self.logo), x=self.w - self.r_margin - LOGO_W, y=y, w=LOGO_W, h=LOGO_H,
+                       keep_aspect_ratio=True)
+            return True
+        except Exception:
+            self.logo = None
+            return False
+
     def intestazione(self, sottotitolo: str, nota: str = ""):
+        y0 = self.get_y()
+        con_logo = self._disegna_logo(y0)
+        larghezza = (self.epw - LOGO_W - 4) if con_logo else 0  # il testo non passa sotto il logo
         self.carattere(16, True)
-        self.cell(0, 8, self.t(self.titolo), new_x="LMARGIN", new_y="NEXT")
+        self.cell(larghezza, 8, self.t(self.titolo), new_x="LMARGIN", new_y="NEXT")
         self.carattere(12, True)
         self.set_text_color(60, 60, 60)
-        self.cell(0, 7, self.t(sottotitolo), new_x="LMARGIN", new_y="NEXT")
+        self.cell(larghezza, 7, self.t(sottotitolo), new_x="LMARGIN", new_y="NEXT")
         if nota:
             self.carattere(9)
             self.set_text_color(110, 110, 110)
-            self.multi_cell(0, 4.5, self.t(nota), new_x="LMARGIN", new_y="NEXT")
+            self.multi_cell(larghezza, 4.5, self.t(nota), new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(0, 0, 0)
+        if con_logo and self.get_y() < y0 + LOGO_H:
+            self.set_y(y0 + LOGO_H)
         self.ln(3)
 
     def riga(self, celle, larghezze, altezza, allineamenti, riempimento=None, grassetto=False, dimensione=10):
@@ -333,7 +356,7 @@ def crea_pdf(comp: Competition) -> bytes:
     prob_states, team_scores = compute_state(comp)
     _verifica_aggiornata(comp, team_scores)
     titolo = comp.name + (f" — {comp.date}" if comp.date else "")
-    pdf = _PDF(titolo)
+    pdf = _PDF(titolo, comp.logo if comp.logo_type else None)
     pdf.set_title(titolo)
     pdf.set_author("Gare di Mate")
     _pagina_classifica(pdf, comp)

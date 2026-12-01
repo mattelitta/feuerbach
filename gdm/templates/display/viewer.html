@@ -7,7 +7,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <script src="/static/vendor/tailwind.js?v={{ ver }}"></script>
+  <link rel="stylesheet" href="/static/css/tailwind.css?v={{ ver }}">
   <style>
     /* Carattere Inter (incluso nel programma) con cifre a larghezza fissa: tempi e punteggi allineati
        e fermi quando cambiano. Le pagine di lavoro lo prendono da tema.css, che qui non si carica. */
@@ -62,6 +62,11 @@
     .tag-ospite { color: var(--c-ospite); font-size: .6em; font-weight: 600; letter-spacing: .08em;
                   text-transform: uppercase; margin-left: .4em; }
     .titolo-vista { color: var(--c-titolo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    /* Loghi: quello della gara (.logo-ente) può essere largo; sul tema scuro sta su un riquadro bianco,
+       perché i loghi degli enti sono quasi sempre pensati per lo sfondo chiaro. */
+    .logo-testata { height: 2.75rem; width: auto; max-width: 12rem; object-fit: contain; }
+    .logo-grande { width: auto; max-width: min(28rem, 70vw); object-fit: contain; }
+    body:not([data-theme="light"]) .logo-ente { background: #fff; padding: .3rem .5rem; border-radius: .375rem; }
     /* Vista di prova: dati dello schermo in riquadri leggibili da lontano. */
     .griglia-test { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem;
                     width: 100%; max-width: 64rem; text-align: left; }
@@ -122,7 +127,8 @@
 <!-- Testata fissa -->
 <header class="testata flex items-center justify-between gap-6 px-6 py-2.5 shrink-0">
   <div class="flex items-center gap-4 min-w-0 flex-1">
-    <img src="/static/favicon.svg" alt="" class="w-11 h-11 shrink-0">
+    <img id="hdr-logo" src="{{ comp.logo_url or '/static/favicon.svg' }}" alt=""
+         class="logo-testata shrink-0{% if comp.logo_url %} logo-ente{% endif %}">
     <div class="min-w-0 flex-1">
       <div class="font-bold text-2xl leading-tight truncate" id="hdr-name">{{ comp.name }}</div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm" style="color:var(--c-sub)">
@@ -183,6 +189,12 @@ async function fetchState() {
 }
 
 function updateHeader() {
+  const logo = document.getElementById('hdr-logo');
+  const src = state.logo_url || '/static/favicon.svg';
+  if (logo.getAttribute('src') !== src) {
+    logo.setAttribute('src', src);
+    logo.classList.toggle('logo-ente', !!state.logo_url);
+  }
   document.getElementById('hdr-name').textContent = state.comp_name;
   document.getElementById('hdr-date').textContent = state.comp_date;
   const st = document.getElementById('hdr-status');
@@ -223,6 +235,13 @@ function renderInPlace() {
   }
 }
 
+// Logo grande delle schermate (prova, messaggio, oscuramento): quello della gara se c'è, altrimenti il nostro.
+function logoGrande(rem, classi = '') {
+  const ente = state && state.logo_url;
+  return `<img src="${ente || '/static/favicon.svg'}" alt="" class="logo-grande ${ente ? 'logo-ente' : ''} ${classi}"
+               style="height:${rem}rem">`;
+}
+
 // Testo scritto da regia o admin, inserito nell'HTML: va sempre "disinnescato".
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -237,7 +256,7 @@ function renderTest() {
       ${nota ? `<div class="nota-test">${nota}</div>` : ''}
     </div>`;
   return `<div class="flex flex-col items-center justify-center h-full gap-6 px-8 py-6 text-center">
-    <img src="/static/favicon.svg" alt="" style="width:4.5rem;height:4.5rem">
+    ${logoGrande(4.5)}
     <div class="etichetta" style="font-size:min(1.1rem, 3.5vw)">Schermo di prova</div>
     <div class="messaggio-titolo" style="font-size:min(4.5rem, 10vw)">${escapeHtml(s.nome || '')}</div>
     <div class="griglia-test">
@@ -259,7 +278,7 @@ function renderMessage() {
   const testo = state.message_text || (state.message_title ? '' : state.comp_date);
   const rem = MESSAGGIO_REM[state.text_scale || 3];
   return `<div class="flex flex-col items-center justify-center h-full text-center px-8 gap-8">
-    <img src="/static/favicon.svg" alt="" style="width:4.5rem;height:4.5rem">
+    ${logoGrande(4.5)}
     ${titolo ? `<div class="messaggio-titolo" style="font-size:min(${rem}rem, 11vw)">${escapeHtml(titolo)}</div>` : ''}
     ${testo ? `<div class="messaggio-testo" style="font-size:min(${(rem * 0.42).toFixed(2)}rem, 5.5vw)">${escapeHtml(testo)}</div>` : ''}
   </div>`;
@@ -309,7 +328,7 @@ function schermataOscurata() {
   const finita = state.status === 'ended';
   return `<div class="flex items-center justify-center h-full">
     <div class="text-center flex flex-col items-center">
-      <img src="/static/favicon.svg" alt="" class="mb-8" style="width:5.5rem;height:5.5rem">
+      ${logoGrande(5.5, 'mb-8')}
       <div class="text-6xl text-slate-200 font-bold mb-5">${finita ? 'Gara terminata' : 'Classifica oscurata'}</div>
       <div class="text-slate-500 text-2xl">
         ${finita ? 'La classifica finale verrà svelata a breve' : 'La classifica sarà svelata al termine della gara'}

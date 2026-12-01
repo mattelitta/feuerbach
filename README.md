@@ -6,6 +6,7 @@ Software di gestione per gare a squadre di matematica. Permette di amministrare 
 
 - **Admin** — creazione e gestione gare; squadre e problemi (nella pagina "Modifica parametri", per non toccarli per sbaglio durante la gara); bonus o penalizzazioni in punti; controllo stato (avvia / pausa / riprendi / termina) e avanzamento manuale del tempo di gara; archivio delle gare concluse; viste dei display (classifica, valori problemi, stato gara, matrice) da aprire in un tab a sé, sempre interne (ignorano l'oscuramento e mostrano i jolly) anche per le gare archiviate; accessibile solo dal dispositivo host
 - **Backup, esportazione e importazione** — pagina "Backup" dell'Admin. Backup automatici di ogni gara: uno a ogni minuto di gara (restano gli ultimi 5 e uno per ogni quarto d'ora, cancellati quando la gara viene archiviata) e uno definitivo alla fine, sovrascritto a ogni calcolo della classifica finale e all'archiviazione; una copia di ogni gara prima di eliminarla. Esportazione di una gara o di tutte in un file e importazione su un altro computer: se una gara è già presente (riconosciuta da un codice univoco, non dall'id) si sceglie se sostituirla, tenerle entrambe o saltarla. Ripristinare un backup è importarlo; una gara che era in corso torna in pausa al minuto del backup
+- **Logo della gara** — in "Modifica parametri" si può caricare il logo dell'ente organizzatore (PNG, JPEG, WebP o SVG): compare sui display al posto di quello di Gare di Mate (sul tema scuro su un riquadro bianco) e in alto a destra nel PDF dei risultati; le pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e backup
 - **PDF dei risultati** — a gara terminata e classifica calcolata, l'Admin scarica un PDF con la classifica finale e i valori dei problemi come grafici a barre e lo stato della gara
 - **Consegne con il tempo** — dallo storico consegne l'Admin può aggiungere una consegna dimenticata indicandone il tempo di gara (non oltre quello attuale); i punteggi si ricalcolano come se fosse stata inserita in quel momento; nello storico dell'Admin (e solo lì) queste consegne sono segnate "aggiunta da Admin"
 - **Modalità scura** per le pagine di lavoro (admin, inserimento, regia): tasto in alto a destra, vale solo per il browser su cui si attiva e non tocca i display
@@ -54,6 +55,18 @@ eliminate o sostituite). Si scaricano e si ripristinano dalla pagina **Backup** 
 
 **Disinstallare**: menu Start → cartella *Gare di Mate* → *Disinstalla Gare di Mate*
 (oppure Impostazioni → App). Le gare salvate in `Documenti\Gare di Mate` non vengono eliminate.
+
+### Stile delle pagine
+
+Lo stile è Tailwind 3.4.17 compilato in `gdm/static/css/tailwind.css` (solo le classi usate, circa 25 KB):
+il programma non lo calcola nel browser. Dopo aver usato in un template una classe di Tailwind che prima non
+c'era, va ricompilato (serve Node.js solo sul computer di sviluppo; la prima volta scarica Tailwind):
+
+```bash
+packaging\stile\compila_stile.bat
+```
+
+Il test "Stile compilato" della suite rapida segnala se ci si è dimenticati di farlo.
 
 ### Creare l'installer
 
@@ -242,11 +255,11 @@ gare-di-mate/
 │   ├── esporta_pdf.py   # PDF dei risultati
 │   ├── routers/         # admin, inserimento, regia, display
 │   ├── templates/       # pagine (base.html, admin/, inserimento/, regia/, display/)
-│   └── static/          # Tailwind, Alpine.js e carattere Inter in locale (funzionamento offline), stile, modalità scura, favicon
+│   └── static/          # Stile compilato (Tailwind), Alpine.js e carattere Inter in locale (funzionamento offline), stile, modalità scura, favicon
 ├── launcher.py          # Finestra di avvio (eseguibile Windows)
 ├── tests/               # Test automatici (run.py: suite rapida e completa) e i loro script:
 │                        #   setup_test.py (gara di prova), test_data.py, test_live.py, test_layout.py
-├── packaging/           # Configurazione PyInstaller e Inno Setup, icona
+├── packaging/           # Configurazione PyInstaller e Inno Setup, icona; stile/ per compilare lo stile delle pagine
 ├── dati/                # (da sorgente, esclusa da git) database, backup, certificato
 ├── VERSION              # Numero di versione usato dall'installer
 ├── build_installer.bat  # Crea l'installer Windows

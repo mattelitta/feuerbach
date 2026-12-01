@@ -138,6 +138,54 @@
     </div>
   </form>
 
+  <!-- Logo della gara: solo per i display -->
+  <div id="logo" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4">
+    <h2 class="font-semibold text-gray-700 mb-1">Logo della gara</h2>
+    <p class="text-sm text-gray-500 mb-4">Per le gare ufficiali, il logo dell'ente organizzatore: compare sui display
+      al posto di quello di Gare di Mate (nella testata e nelle schermate di prova, del messaggio e dell'oscuramento).
+      PNG, JPEG, WebP o SVG, fino a 5 MB. Sul tema scuro dei display sta su un riquadro bianco.</p>
+    {% if request.query_params.get('logo_errore') %}
+    <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm">{{ request.query_params.get('logo_errore') }}</div>
+    {% endif %}
+    {% if request.query_params.get('logo_esito') %}
+    <div class="bg-green-100 border border-green-300 text-green-800 rounded-lg px-4 py-3 mb-4 text-sm">{{ request.query_params.get('logo_esito') }}</div>
+    {% endif %}
+    <div class="flex flex-wrap items-center gap-x-8 gap-y-4">
+      {% if comp.logo_url %}
+      <div class="flex flex-wrap items-end gap-4 text-xs text-gray-500">
+        <div>
+          <div class="mb-1">Tema chiaro</div>
+          <div class="border rounded-lg px-4 py-3" style="background:#ffffff">
+            <img src="{{ comp.logo_url }}" alt="Logo della gara" style="height:2.75rem;width:auto;max-width:12rem;object-fit:contain">
+          </div>
+        </div>
+        <div>
+          <div class="mb-1">Tema scuro</div>
+          <div class="rounded-lg px-4 py-3" style="background:#111c33">
+            <img src="{{ comp.logo_url }}" alt="" style="height:2.75rem;width:auto;max-width:12rem;object-fit:contain;background:#fff;padding:.3rem .5rem;border-radius:.375rem">
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="text-sm text-gray-500">Nessun logo: i display mostrano quello di Gare di Mate.</p>
+      {% endif %}
+      <div class="flex flex-wrap items-center gap-3">
+        <form method="post" action="/admin/gara/{{ comp.id }}/logo" enctype="multipart/form-data"
+              class="flex flex-wrap items-center gap-3">
+          <input type="file" name="file" required class="text-sm max-w-full"
+                 accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
+          <button class="btn btn-primario btn-sm">{{ 'Sostituisci il logo' if comp.logo_url else 'Carica il logo' }}</button>
+        </form>
+        {% if comp.logo_url %}
+        <form method="post" action="/admin/gara/{{ comp.id }}/logo/elimina"
+              data-conferma="Togliere il logo della gara?&#10;&#10;I display torneranno a mostrare quello di Gare di Mate." data-conferma-ok="Togli il logo">
+          <button class="btn btn-pericolo btn-sm">Togli il logo</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
   <div class="mt-6 grid gap-6 lg:grid-cols-2 items-start">
   <!-- Squadre -->
   <div id="squadre" class="bg-white rounded-lg border p-6 scroll-mt-4">

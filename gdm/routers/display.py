@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -40,6 +40,19 @@ async def display_select(request: Request, comp_id: int, db: Session = Depends(g
         "comp": comp,
         "displays": displays,
         "client_ip": get_client_ip(request),
+    })
+
+
+@router.get("/logo/{comp_id}")
+async def display_logo(comp_id: int, db: Session = Depends(get_db)):
+    """Logo personalizzato della gara. L'indirizzo contiene l'impronta del logo: si può tenere in memoria a
+    lungo. Gli SVG non possono eseguire nulla (Content-Security-Policy che vieta tutto, sandbox)."""
+    comp = db.get(Competition, comp_id)
+    if not comp or not comp.logo_type or not comp.logo:
+        raise HTTPException(status_code=404)
+    return Response(comp.logo, media_type=comp.logo_type, headers={
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
     })
 
 
@@ -181,6 +194,7 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
         "display_theme": comp.display_theme or 'dark',
         "comp_name": comp.name,
         "comp_date": comp.date,
+        "logo_url": comp.logo_url or "",  # logo personalizzato della gara ("" = quello del programma)
         "message_title": comp.message_title or "",  # vista "Messaggio"
         "message_text": comp.message_text or "",
         "status": comp.status,

@@ -18,3 +18,6 @@ dist/
 # Dati da sorgente: database, backup, certificato HTTPS con la chiave privata, log (mai da pubblicare)
 dati/
 certificato/
+
+# Strumento per compilare lo stile (packaging\stile): si riscarica con npm install
+packaging/stile/node_modules/
