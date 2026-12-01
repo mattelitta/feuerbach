@@ -150,7 +150,7 @@ check("telefono: moduli 'aggiungi' su più righe, finestre e menu che restano de
       and "w-[calc(100%_-_2rem)]" in (T / "admin" / "gara.html").read_text(encoding="utf-8"))
 crea = (T / "admin" / "crea.html").read_text(encoding="utf-8")
 check("PC: parametri della gara su due colonne (crea e modifica), squadre e problemi affiancati",
-      all('max-w-2xl lg:max-w-6xl' in x and 'lg:grid-cols-2 lg:gap-x-10' in x and x.count("<section") == 3
+      all('max-w-2xl lg:max-w-6xl' in x and 'lg:grid-cols-2 lg:gap-x-10' in x and x.count('<section class="space-y-4') == 3
           and "<hr" not in x for x in (crea, modifica))
       and '<div class="mt-6 grid gap-6 lg:grid-cols-2 items-start">' in modifica)
 st, _, api = req(f"/display/api/1/schermo/{disp}/stato")

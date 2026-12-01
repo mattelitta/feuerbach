@@ -42,6 +42,7 @@ TESTS = [
     ("Pagine admin e inserimento", "tests/test_admin.py", True, True),
     ("Backup ed esportazione", "tests/test_backup.py", True, False),  # solo nella suite completa
     ("Parametri di gara", "tests/test_parametri.py", True, True),
+    ("Elenchi incollati", "tests/test_elenchi.py", True, True),
     ("Avanzamenti del tempo", "tests/test_avanzamenti.py", False, True),
     ("Crash e avanzamento manuale", "tests/test_crash.py", False, False),
     ("Crash con due gare", "tests/test_crash_due.py", False, False),

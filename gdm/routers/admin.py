@@ -658,6 +658,88 @@ async def admin_elimina_squadra(
     return RedirectResponse(f"/admin/gara/{comp_id}/modifica#squadre", status_code=303)
 
 
+# --- Squadre e problemi incollati da un elenco (anteprima, poi applicazione; vedi elenchi.py) ---
+def _esistenti(comp, cosa: str) -> dict:
+    if cosa == "squadre":
+        return {t.number: (t.name, t.city or "", bool(t.is_guest)) for t in comp.teams}
+    return {p.number: (p.name, p.answer) for p in comp.problems}
+
+
+def _analizza_elenco(comp, cosa: str, testo: str):
+    from gdm import elenchi
+    analizza = elenchi.analizza_squadre if cosa == "squadre" else elenchi.analizza_problemi
+    return analizza(testo, _esistenti(comp, cosa))
+
+
+@router.post("/gara/{comp_id}/{cosa}/anteprima")
+async def admin_elenco_anteprima(request: Request, comp_id: int, cosa: str, testo: str = Form(""),
+                                 db: Session = Depends(get_db)):
+    """Anteprima dell'elenco incollato (JSON per la pagina): cosa verrà aggiunto, aggiornato o non va."""
+    from gdm import elenchi
+    require_localhost(request)
+    if cosa not in ("squadre", "problemi"):
+        raise HTTPException(status_code=404)
+    comp = db.get(Competition, comp_id)
+    if not comp:
+        raise HTTPException(status_code=404)
+    righe = _analizza_elenco(comp, cosa, testo)
+    nomi = ("squadra", "squadre") if cosa == "squadre" else ("problema", "problemi")
+    return {"righe": [r.dict() for r in righe], "errori": sum(r.azione == "errore" for r in righe),
+            "riepilogo": elenchi.riepilogo(righe, nomi), "troppe": len(righe) >= elenchi.MAX_RIGHE}
+
+
+@router.post("/gara/{comp_id}/{cosa}/incolla")
+async def admin_elenco_incolla(request: Request, comp_id: int, cosa: str, testo: str = Form(""),
+                               db: Session = Depends(get_db)):
+    """Applica l'elenco incollato: aggiunge le righe nuove e aggiorna quelle con un numero già usato.
+    Tutto o niente: con anche una sola riga sbagliata non cambia nulla."""
+    from gdm import elenchi
+    require_localhost(request)
+    if cosa not in ("squadre", "problemi"):
+        raise HTTPException(status_code=404)
+    if (bloccata := _se_archiviata(comp_id, db)) is not None:
+        return bloccata
+    comp = db.get(Competition, comp_id)
+    if not comp:
+        raise HTTPException(status_code=404)
+    righe = _analizza_elenco(comp, cosa, testo)
+    torna = f"/admin/gara/{comp_id}/modifica"
+    if not righe:
+        return RedirectResponse(f"{torna}?errore_{cosa}={quote('Elenco vuoto: niente da aggiungere.')}#importa-{cosa}", status_code=303)
+    sbagliate = [r for r in righe if r.azione == "errore"]
+    if sbagliate:
+        primo = sbagliate[0]
+        msg = (f"Elenco non applicato: {len(sbagliate)} {'riga da correggere' if len(sbagliate) == 1 else 'righe da correggere'} "
+               f"(riga {primo.riga}: {primo.errore}).")
+        return RedirectResponse(f"{torna}?errore_{cosa}={quote(msg)}#importa-{cosa}", status_code=303)
+    if cosa == "squadre":
+        presenti = {t.number: t for t in comp.teams}
+        for r in righe:
+            if r.azione == "aggiorna":
+                t = presenti[r.numero]
+                t.name = r.nome
+                if r.citta is not None:
+                    t.city = r.citta
+                if r.ospite is not None:
+                    t.is_guest = r.ospite
+            else:
+                db.add(Team(competition_id=comp_id, number=r.numero, name=r.nome, city=r.citta or "",
+                            is_guest=bool(r.ospite)))
+        nomi = ("squadra", "squadre")
+    else:
+        presenti = {p.number: p for p in comp.problems}
+        for r in righe:
+            if r.azione == "aggiorna":
+                presenti[r.numero].name, presenti[r.numero].answer = r.nome, r.risposta
+            else:
+                db.add(Problem(competition_id=comp_id, number=r.numero, name=r.nome, answer=r.risposta))
+        nomi = ("problema", "problemi")
+    db.commit()
+    state_cache.invalidate(comp_id)
+    esito = elenchi.riepilogo(righe, nomi)
+    return RedirectResponse(f"{torna}?esito_{cosa}={quote(esito[0].upper() + esito[1:] + '.')}#{cosa}", status_code=303)
+
+
 # --- Problems CRUD ---
 @router.post("/gara/{comp_id}/problemi/aggiungi")
 async def admin_aggiungi_problema(

@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Modifica {{ comp.name }} — Admin{% endblock %}
 {% block content %}
+{# Esito di un'importazione da foglio di calcolo, nella scheda di squadre o problemi (gli errori stanno nella sezione
+   dell'importazione). #}
+{% macro messaggi(cosa) %}
+  {% if request.query_params.get('esito_' ~ cosa) %}
+  <div class="bg-green-100 border border-green-300 text-green-800 rounded-lg px-4 py-3 mb-4 text-sm">{{ request.query_params.get('esito_' ~ cosa) }}</div>
+  {% endif %}
+{% endmacro %}
+
+
 <div class="max-w-2xl lg:max-w-6xl mx-auto">
   <div class="flex items-center justify-between mb-6">
     <h1 class="titolo-pagina">Modifica parametri — {{ comp.name }}</h1>
@@ -190,6 +199,7 @@
   <!-- Squadre -->
   <div id="squadre" class="bg-white rounded-lg border p-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Squadre ({{ comp.teams|length }})</h2>
+    {{ messaggi('squadre') }}
     <div class="space-y-1 mb-4">
       {% for team in comp.teams|sort(attribute='number') %}
       <div class="flex items-center justify-between text-sm py-1 border-b last:border-0">
@@ -222,11 +232,13 @@
         <input name="is_guest" type="checkbox" value="true"> Ospite
       </label>
     </form>
+    <p class="mt-4 pt-3 border-t text-sm"><a href="#importa-squadre" class="link">Incolla un elenco da un foglio di calcolo ↓</a></p>
   </div>
 
   <!-- Problemi -->
   <div id="problemi" class="bg-white rounded-lg border p-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Problemi ({{ comp.problems|length }})</h2>
+    {{ messaggi('problemi') }}
     <div class="space-y-1 mb-4">
       {% for prob in comp.problems|sort(attribute='number') %}
       <div class="flex items-center justify-between text-sm py-1 border-b last:border-0">
@@ -255,8 +267,89 @@
       <input name="answer" placeholder="Risposta" maxlength="4" class="border rounded px-2 py-1.5 tabular-nums" required>
       <button type="submit" class="btn btn-primario btn-sm col-span-2 sm:col-span-1">Aggiungi</button>
     </form>
+    <p class="mt-4 pt-3 border-t text-sm"><a href="#importa-problemi" class="link">Incolla un elenco da un foglio di calcolo ↓</a></p>
   </div>
   </div>
+
+  <!-- Importazione da un foglio di calcolo: a tutta larghezza, per avere spazio per l'anteprima.
+       L'anteprima la calcola il server con le stesse regole con cui poi applica l'elenco (vedi elenchi.py). -->
+  <div id="importa-squadre" class="scroll-mt-4"></div><div id="importa-problemi" class="scroll-mt-4"></div>
+  <section id="importa" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4"
+           x-data="importa()" x-init="daHash()" @hashchange.window="daHash()">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <h2 class="font-semibold text-gray-700">Importa da un foglio di calcolo</h2>
+      <div class="inline-flex rounded border overflow-hidden text-sm" role="tablist" aria-label="Cosa importare">
+        <button type="button" role="tab" class="px-4 py-1.5" @click="scegli('squadre')" :aria-selected="cosa === 'squadre'"
+                :class="cosa === 'squadre' ? 'bg-blue-900 text-white' : 'hover:bg-gray-100'">Squadre</button>
+        <button type="button" role="tab" class="px-4 py-1.5 border-l" @click="scegli('problemi')" :aria-selected="cosa === 'problemi'"
+                :class="cosa === 'problemi' ? 'bg-blue-900 text-white' : 'hover:bg-gray-100'">Problemi</button>
+      </div>
+    </div>
+    {% for cosa in ('squadre', 'problemi') %}{% if request.query_params.get('errore_' ~ cosa) %}
+    <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm">{{ request.query_params.get('errore_' ~ cosa) }}</div>
+    {% endif %}{% endfor %}
+    {# Su schermo largo un paragrafo; sotto i 1024 px una frase per riga, più facile da leggere. #}
+    <p class="text-sm text-gray-500 mb-3 space-y-1 lg:space-y-0" x-show="cosa === 'squadre'">
+      <span class="block lg:inline">Una squadra per riga: <strong>numero, nome, città, ospite</strong> (città e ospite
+        facoltative; per un'ospite scrivere «ospite» nell'ultima colonna).</span>
+      <span class="block lg:inline">Si possono copiare le celle da Excel o LibreOffice, oppure separare le colonne con «;» o «,».</span>
+      <span class="block lg:inline">Senza numero si usa il primo libero; con un numero già usato la squadra viene aggiornata
+        (città e ospite solo se le colonne ci sono).</span>
+      <span class="block lg:inline">La riga di intestazione viene saltata.</span>
+    </p>
+    <p class="text-sm text-gray-500 mb-3 space-y-1 lg:space-y-0" x-show="cosa === 'problemi'" x-cloak>
+      <span class="block lg:inline">Un problema per riga: <strong>numero, nome, risposta</strong> (il numero è facoltativo;
+        la risposta è un intero da 0 a 9999: 42 diventa 0042).</span>
+      <span class="block lg:inline">Si possono copiare le celle da Excel o LibreOffice, oppure separare le colonne con «;» o «,».</span>
+      <span class="block lg:inline">Senza numero si usa il primo libero; con un numero già usato il problema viene aggiornato.</span>
+      <span class="block lg:inline">La riga di intestazione viene saltata.</span>
+    </p>
+    <textarea x-model="testi[cosa]" @input="azzera()" rows="8" spellcheck="false" :placeholder="segnaposto[cosa]"
+              aria-label="Elenco da incollare" class="w-full border rounded px-3 py-2 text-sm"></textarea>
+    <div class="flex flex-wrap items-center gap-3 mt-3">
+      <button type="button" class="btn btn-secondario" @click="anteprima()" :disabled="!testi[cosa].trim() || attesa">Anteprima</button>
+      <form method="post" :action="'/admin/gara/{{ comp.id }}/' + cosa + '/incolla'" x-show="righe.length && !errori" x-cloak>
+        <input type="hidden" name="testo" :value="testi[cosa]">
+        <button class="btn btn-primario"><span x-text="'Conferma: ' + riepilogo"></span></button>
+      </form>
+      <span class="text-sm text-red-700" x-show="errori" x-cloak
+            x-text="(errori === 1 ? '1 riga da correggere' : errori + ' righe da correggere') + ': nulla verrà salvato finché ci sono errori'"></span>
+      <span class="text-sm text-red-700" x-show="problema" x-text="problema" x-cloak></span>
+    </div>
+    <div x-show="righe.length" x-cloak class="overflow-x-auto mt-4">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-gray-500 text-left border-b">
+            <th class="font-medium pr-3 py-1.5">Riga</th><th class="font-medium pr-3">N°</th><th class="font-medium pr-3">Nome</th>
+            <th class="font-medium pr-3" x-show="cosa === 'squadre'">Città</th>
+            <th class="font-medium pr-3" x-show="cosa === 'squadre'">Ospite</th>
+            <th class="font-medium pr-3" x-show="cosa === 'problemi'">Risposta</th>
+            <th class="font-medium">Esito</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          <template x-for="r in righe" :key="r.riga">
+            <tr :class="r.azione === 'errore' ? 'bg-red-50' : ''">
+              <td class="py-1.5 pr-3 tabular-nums text-gray-400" x-text="r.riga"></td>
+              <td class="py-1.5 pr-3 tabular-nums" x-text="r.numero ? String(r.numero).padStart(2, '0') : '—'"></td>
+              <td class="py-1.5 pr-3 font-medium break-words" x-text="r.nome || '—'"></td>
+              <td class="py-1.5 pr-3 break-words" x-show="cosa === 'squadre'" :class="r.citta === null ? 'text-gray-400' : ''"
+                  x-text="r.citta === null ? (r.azione === 'aggiorna' ? 'invariata' : '') : r.citta"></td>
+              <td class="py-1.5 pr-3" x-show="cosa === 'squadre'" :class="r.ospite === null ? 'text-gray-400' : ''"
+                  x-text="r.ospite === null ? (r.azione === 'aggiorna' ? 'invariato' : '') : (r.ospite ? 'sì' : '')"></td>
+              <td class="py-1.5 pr-3 tabular-nums" x-show="cosa === 'problemi'" x-text="r.risposta"></td>
+              <td class="py-1.5">
+                <span x-show="r.azione === 'aggiungi'" class="text-green-700 font-medium" x-text="cosa === 'squadre' ? 'nuova' : 'nuovo'"></span>
+                <span x-show="r.azione === 'aggiorna'" class="text-yellow-800"><span class="font-medium">aggiorna</span>
+                  <span x-text="'(era: ' + r.prima + ')'"></span></span>
+                <span x-show="r.azione === 'errore'" class="text-red-700" x-text="r.errore"></span>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <!-- Finestra modifica squadra -->
@@ -298,6 +391,43 @@
 // Dopo un'aggiunta si torna su #squadre o #problemi: cursore sul nome della prossima voce.
 const campoNome = {'#squadre': 'nuova-squadra-nome', '#problemi': 'nuovo-problema-nome'}[location.hash];
 if (campoNome) document.getElementById(campoNome).focus();
+
+// Importazione da un foglio di calcolo: l'anteprima la calcola il server, con le stesse regole dell'applicazione.
+function importa() {
+  return {
+    cosa: 'squadre', testi: { squadre: '', problemi: '' }, righe: [], errori: 0, riepilogo: '', attesa: false, problema: '',
+    segnaposto: {
+      squadre: '1; Liceo Galilei; Pisa\n2; Istituto Fermi; Lucca\n3; Squadra ospite; Torino; ospite',
+      problemi: '1; Algebra; 42\n2; Geometria; 137\n3; Combinatoria; 1024',
+    },
+    daHash() {  // dai link nelle schede: #importa-squadre, #importa-problemi
+      const m = location.hash.match(/^#importa-(squadre|problemi)$/);
+      if (m) this.scegli(m[1]);
+    },
+    scegli(cosa) {
+      if (cosa !== this.cosa) { this.cosa = cosa; this.azzera(); }
+    },
+    azzera() { this.righe = []; this.errori = 0; this.problema = ''; },
+    async anteprima() {
+      this.attesa = true;
+      this.problema = '';
+      try {
+        const r = await fetch(`/admin/gara/{{ comp.id }}/${this.cosa}/anteprima`,
+                              { method: 'POST', body: new URLSearchParams({ testo: this.testi[this.cosa] }) });
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        this.righe = d.righe;
+        this.errori = d.errori;
+        this.riepilogo = d.riepilogo;
+        if (!d.righe.length) this.problema = 'Nessuna riga da aggiungere.';
+        else if (d.troppe) this.problema = 'Elenco troppo lungo: si considerano solo le prime righe.';
+      } catch (e) {
+        this.problema = 'Anteprima non riuscita: riprovare.';
+      }
+      this.attesa = false;
+    },
+  };
+}
 
 function openEditTeam(id, number, name, city, isGuest) {
   document.getElementById('form-edit-team').action = '/admin/gara/{{ comp.id }}/squadre/' + id + '/modifica';

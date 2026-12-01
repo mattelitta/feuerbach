@@ -30,6 +30,8 @@ RILEVA = r"""(radiceSel) => {
       const cs = stile(e);
       if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
       if (e.tagName === 'DIALOG' && !e.open) return false;
+      // contenuto di un <details> chiuso (tranne il suo <summary>): non si vede
+      if (e.parentElement && e.parentElement.tagName === 'DETAILS' && !e.parentElement.open && e.tagName !== 'SUMMARY') return false;
     }
     return true;
   };
@@ -122,12 +124,12 @@ def verifica_display(pagine, stato, viste):
         verifica(pagine, stato, f"/display/1/schermo/{DISPLAY}", f"display, vista {vista}")
 
 
-def verifica_finestra(pagine, stato, url, nome, apri_js, radice, riquadro):
+def verifica_finestra(pagine, stato, url, nome, apri_js, radice, riquadro, attesa=150):
     problemi = []
     for larghezza, pagina in pagine.items():
         apri(pagina, url)
         pagina.evaluate(apri_js)
-        pagina.wait_for_timeout(150)
+        pagina.wait_for_timeout(attesa)
         problemi += [f"{larghezza} px: {p}" for p in pagina.evaluate(RILEVA, radice)]
         fuori = pagina.evaluate(DENTRO, riquadro)
         if fuori:
@@ -159,6 +161,15 @@ try:
                           "#dialogo-avvio", "#dialogo-avvio")
         verifica_finestra(finestre, stato, "/admin/gara/1", "di conferma",
                           "document.getElementById('dialogo-conferma').showModal()", "#dialogo-conferma", "#dialogo-conferma")
+        # Elenco incollato aperto, con l'anteprima (nomi lunghi, una riga da aggiornare e una sbagliata)
+        verifica_finestra(finestre, stato, "/admin/gara/1/modifica", "elenco di squadre incollato (anteprima)",
+                          """const d = document.querySelector('#importa'); d.scrollIntoView();
+                             const t = d.querySelector('textarea');
+                             t.value = 'N°\\tNome\\tCittà\\n2\\tIstituto di Istruzione Superiore Galileo Galilei\\tReggio nell\\'Emilia\\n'
+                                     + '\\tLiceo Scientifico Statale Enrico Fermi\\tPisa\\tospite\\n40\\t\\tRoma';
+                             t.dispatchEvent(new Event('input'));
+                             setTimeout(() => [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Anteprima').click(), 100);""",
+                          "#importa", "#importa", attesa=900)
         verifica_finestra(finestre, stato, "/admin/gara/1/modifica", "modifica squadra",
                           "document.getElementById('modal-team').classList.remove('hidden')", "#modal-team", "#modal-team > div")
         verifica_finestra(finestre, stato, "/admin/gara/1/modifica", "modifica problema",
