@@ -3,7 +3,7 @@
 {% block content %}
 <div class="max-w-2xl mx-auto">
   <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold">Modifica parametri — {{ comp.name }}</h1>
+    <h1 class="titolo-pagina">Modifica parametri — {{ comp.name }}</h1>
     <a href="/admin/gara/{{ comp.id }}" class="text-sm text-gray-500 hover:underline">← Torna alla gara</a>
   </div>
   {% if comp.status != 'created' %}
@@ -12,13 +12,13 @@
     Modificare parametri, squadre o problemi (soprattutto le risposte) cambia subito i punteggi.
   </div>
   {% endif %}
-  <form method="post" action="/admin/gara/{{ comp.id }}/modifica" class="bg-white rounded-lg shadow p-6 space-y-4">
+  <form method="post" action="/admin/gara/{{ comp.id }}/modifica" class="bg-white rounded-lg border p-6 space-y-4">
 
     <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b">
       <h2 class="font-semibold text-gray-700">Parametri della gara</h2>
       <div class="flex gap-3">
-        <a href="/admin/gara/{{ comp.id }}" class="px-6 py-2 rounded border hover:bg-gray-50">Annulla</a>
-        <button type="submit" class="bg-blue-700 text-white px-6 py-2 rounded hover:bg-blue-800">Salva parametri</button>
+        <a href="/admin/gara/{{ comp.id }}" class="btn btn-secondario">Annulla</a>
+        <button type="submit" class="btn btn-primario">Salva parametri</button>
       </div>
     </div>
 
@@ -133,19 +133,19 @@
   </form>
 
   <!-- Squadre -->
-  <div id="squadre" class="bg-white rounded-lg shadow p-6 mt-6 scroll-mt-4">
+  <div id="squadre" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Squadre ({{ comp.teams|length }})</h2>
     <div class="space-y-1 mb-4">
       {% for team in comp.teams|sort(attribute='number') %}
       <div class="flex items-center justify-between text-sm py-1 border-b last:border-0">
         <span>
-          <span class="font-mono text-xs text-gray-400 mr-1">{{ "%02d"|format(team.number) }}</span>
+          <span class="tabular-nums text-xs text-gray-400 mr-1">{{ "%02d"|format(team.number) }}</span>
           <strong>{{ team.name }}</strong>{% if team.city %} ({{ team.city }}){% endif %}
           {% if team.is_guest %}<span class="text-xs text-orange-500 ml-1">ospite</span>{% endif %}
         </span>
         <div class="flex gap-2">
           <a href="#" onclick="openEditTeam({{ team.id }}, {{ team.number }}, '{{ team.name|replace("'","\\'")|e }}', '{{ team.city|replace("'","\\'")|e }}', {{ team.is_guest|lower }}); return false;"
-             class="text-blue-600 hover:underline text-xs">modifica</a>
+             class="link text-xs">modifica</a>
           <form method="post" action="/admin/gara/{{ comp.id }}/squadre/{{ team.id }}/elimina"
                 data-conferma="Eliminare la squadra {{ team.name }}?" data-conferma-ok="Elimina">
             <button class="text-red-500 hover:underline text-xs">elimina</button>
@@ -162,7 +162,7 @@
              value="{{ (comp.teams|map(attribute='number')|max or 0) + 1 }}">
       <input id="nuova-squadra-nome" name="name" placeholder="Nome" class="border rounded px-2 py-1.5 col-span-2" required>
       <input name="city" placeholder="Città (facoltativa)" class="border rounded px-2 py-1.5 col-span-2">
-      <button type="submit" class="bg-blue-700 text-white rounded px-2 py-1.5 hover:bg-blue-800">Aggiungi</button>
+      <button type="submit" class="btn btn-primario btn-sm">Aggiungi</button>
       <label class="col-span-6 flex items-center gap-1 text-xs text-gray-600">
         <input name="is_guest" type="checkbox" value="true"> Ospite
       </label>
@@ -170,19 +170,19 @@
   </div>
 
   <!-- Problemi -->
-  <div id="problemi" class="bg-white rounded-lg shadow p-6 mt-6 scroll-mt-4">
+  <div id="problemi" class="bg-white rounded-lg border p-6 mt-6 scroll-mt-4">
     <h2 class="font-semibold text-gray-700 mb-3">Problemi ({{ comp.problems|length }})</h2>
     <div class="space-y-1 mb-4">
       {% for prob in comp.problems|sort(attribute='number') %}
       <div class="flex items-center justify-between text-sm py-1 border-b last:border-0">
         <span>
-          <span class="font-mono text-xs text-gray-400 mr-1">{{ "%02d"|format(prob.number) }}</span>
+          <span class="tabular-nums text-xs text-gray-400 mr-1">{{ "%02d"|format(prob.number) }}</span>
           <strong>{{ prob.name }}</strong>
-          <span class="font-mono text-xs text-gray-500 ml-1">[{{ prob.answer }}]</span>
+          <span class="tabular-nums text-xs text-gray-500 ml-1">[{{ prob.answer }}]</span>
         </span>
         <div class="flex gap-2">
           <a href="#" onclick="openEditProb({{ prob.id }}, {{ prob.number }}, '{{ prob.name|replace("'","\\'")|e }}', '{{ prob.answer }}'); return false;"
-             class="text-blue-600 hover:underline text-xs">modifica</a>
+             class="link text-xs">modifica</a>
           <form method="post" action="/admin/gara/{{ comp.id }}/problemi/{{ prob.id }}/elimina"
                 data-conferma="Eliminare il problema {{ prob.name }}?" data-conferma-ok="Elimina">
             <button class="text-red-500 hover:underline text-xs">elimina</button>
@@ -197,8 +197,8 @@
       <input name="number" type="number" min="1" placeholder="N°" class="border rounded px-2 py-1.5" required
              value="{{ (comp.problems|map(attribute='number')|max or 0) + 1 }}">
       <input id="nuovo-problema-nome" name="name" placeholder="Nome" class="border rounded px-2 py-1.5 col-span-3" required>
-      <input name="answer" placeholder="Risposta" maxlength="4" class="border rounded px-2 py-1.5 font-mono" required>
-      <button type="submit" class="bg-blue-700 text-white rounded px-2 py-1.5 hover:bg-blue-800">Aggiungi</button>
+      <input name="answer" placeholder="Risposta" maxlength="4" class="border rounded px-2 py-1.5 tabular-nums" required>
+      <button type="submit" class="btn btn-primario btn-sm">Aggiungi</button>
     </form>
   </div>
 </div>
@@ -213,9 +213,9 @@
       <input id="et-city" name="city" placeholder="Città (facoltativa)" class="w-full border rounded px-3 py-2">
       <label class="flex items-center gap-2"><input id="et-guest" name="is_guest" type="checkbox" value="true"> Ospite</label>
       <div class="flex gap-2 pt-1">
-        <button type="submit" class="bg-blue-700 text-white px-4 py-2 rounded hover:bg-blue-800">Salva</button>
+        <button type="submit" class="btn btn-primario">Salva</button>
         <button type="button" onclick="document.getElementById('modal-team').classList.add('hidden')"
-                class="px-4 py-2 rounded border hover:bg-gray-50">Annulla</button>
+                class="btn btn-secondario">Annulla</button>
       </div>
     </form>
   </div>
@@ -228,11 +228,11 @@
     <form id="form-edit-prob" method="post" class="space-y-3">
       <input id="ep-number" name="number" type="number" placeholder="N°" class="w-full border rounded px-3 py-2" required>
       <input id="ep-name" name="name" placeholder="Nome" class="w-full border rounded px-3 py-2" required>
-      <input id="ep-answer" name="answer" placeholder="Risposta" maxlength="4" class="w-full border rounded px-3 py-2 font-mono" required>
+      <input id="ep-answer" name="answer" placeholder="Risposta" maxlength="4" class="w-full border rounded px-3 py-2 tabular-nums" required>
       <div class="flex gap-2 pt-1">
-        <button type="submit" class="bg-blue-700 text-white px-4 py-2 rounded hover:bg-blue-800">Salva</button>
+        <button type="submit" class="btn btn-primario">Salva</button>
         <button type="button" onclick="document.getElementById('modal-prob').classList.add('hidden')"
-                class="px-4 py-2 rounded border hover:bg-gray-50">Annulla</button>
+                class="btn btn-secondario">Annulla</button>
       </div>
     </form>
   </div>

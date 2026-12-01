@@ -2,8 +2,8 @@
 {% block title %}Accesso — Gare di Mate{% endblock %}
 {% block navlinks %}{% endblock %}
 {% block content %}
-<div class="max-w-sm mx-auto mt-16 bg-white rounded-lg shadow p-6">
-  <h1 class="text-xl font-bold mb-4">Accesso</h1>
+<div class="max-w-sm mx-auto mt-16 bg-white rounded-lg border p-6">
+  <h1 class="titolo-pagina mb-4">Accesso</h1>
   {% if not configured %}
     <p class="text-sm text-gray-700">
       L'accesso dagli altri dispositivi non è ancora configurato.
@@ -18,7 +18,7 @@
       <input name="password" type="password" required autofocus placeholder="Password"
              class="w-full border-2 rounded-lg px-4 py-3 text-lg focus:border-blue-500 outline-none">
       <button type="submit"
-              class="w-full bg-blue-700 text-white py-3 rounded-lg font-semibold hover:bg-blue-800">
+              class="btn btn-primario btn-lg w-full">
         Entra
       </button>
     </form>

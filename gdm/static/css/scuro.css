@@ -118,3 +118,6 @@ html.scuro .border-red-500 { border-color: #ef4444; }
 html.scuro .border-blue-700 { border-color: #1d4ed8; }
 html.scuro .focus\:border-blue-500:focus { border-color: #3b82f6; }
 html.scuro .focus\:border-green-500:focus { border-color: #22c55e; }
+/* Vista selezionata nella regia (accento): un po' più chiara sullo sfondo scuro. */
+html.scuro .bg-blue-900 { background-color: #1d4ed8; }
+html.scuro .border-blue-900 { border-color: #1d4ed8; }

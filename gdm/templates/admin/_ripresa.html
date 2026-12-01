@@ -4,7 +4,7 @@
 {% set proposta = [interruzione, massimo]|min %}
 <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
   <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg">
-    <h3 class="text-xl font-bold mb-4">⚠️ Gara ripresa dopo una chiusura del programma</h3>
+    <h3 class="text-xl font-bold mb-4">Gara ripresa dopo una chiusura del programma</h3>
     <div class="space-y-2 text-gray-700 mb-5">
       <p>
         Gare di Mate si è chiuso alle <strong>{{ ora_locale(comp.recovery_crash_at) }}</strong>
@@ -30,19 +30,19 @@
       <div class="flex items-center gap-2 mb-5 text-lg">
         <span>Avanza di</span>
         <input name="minutes" type="number" min="0" value="{{ (proposta // 60)|int }}"
-               class="w-20 border-2 rounded-lg px-2 py-1 text-center font-mono">
+               class="w-20 border-2 rounded-lg px-2 py-1 text-center tabular-nums">
         <span>min</span>
         <input name="seconds" type="number" min="0" max="59" value="{{ (proposta % 60)|int }}"
-               class="w-20 border-2 rounded-lg px-2 py-1 text-center font-mono">
+               class="w-20 border-2 rounded-lg px-2 py-1 text-center tabular-nums">
         <span>s</span>
       </div>
       <div class="flex gap-3">
         <button name="azione" value="avanza"
-                class="flex-1 bg-blue-700 text-white py-3 rounded-xl font-semibold hover:bg-blue-800">
+                class="btn btn-primario btn-lg flex-1">
           Avanza il tempo
         </button>
         <button name="azione" value="ignora" formnovalidate
-                class="flex-1 border-2 border-gray-300 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-50">
+                class="btn btn-secondario btn-lg flex-1">
           Riprendi senza avanzare
         </button>
       </div>

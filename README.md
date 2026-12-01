@@ -235,7 +235,7 @@ gare-di-mate/
 │   ├── esporta_pdf.py   # PDF dei risultati
 │   ├── routers/         # admin, inserimento, regia, display
 │   ├── templates/       # pagine (base.html, admin/, inserimento/, regia/, display/)
-│   └── static/          # Tailwind e Alpine.js in locale (funzionamento offline), modalità scura
+│   └── static/          # Tailwind, Alpine.js e carattere Inter in locale (funzionamento offline), stile, modalità scura, favicon
 ├── launcher.py          # Finestra di avvio (eseguibile Windows)
 ├── tests/               # Test automatici (run.py: suite rapida e completa) e i loro script:
 │                        #   setup_test.py (gara di prova), test_data.py, test_live.py

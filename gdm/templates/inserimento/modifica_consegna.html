@@ -2,13 +2,13 @@
 {% block title %}Modifica consegna — {{ comp.name }}{% endblock %}
 {% block content %}
 <div class="max-w-md mx-auto">
-  <h1 class="text-xl font-bold mb-6">Modifica consegna</h1>
+  <h1 class="titolo-pagina mb-6">Modifica consegna</h1>
   {% if request.query_params.get('errore') %}
   <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 font-medium">
-    ⚠️ {{ request.query_params.get('errore') }}
+    {{ request.query_params.get('errore') }}
   </div>
   {% endif %}
-  <div class="bg-white rounded-lg shadow p-6">
+  <div class="bg-white rounded-lg border p-6">
     <form method="post" action="/inserimento/{{ comp.id }}/consegne/{{ sub.id }}/modifica{% if query %}?{{ query }}{% endif %}" class="space-y-4">
       <div>
         <label class="block text-sm font-medium mb-1">Squadra</label>
@@ -33,11 +33,11 @@
       <div>
         <label class="block text-sm font-medium mb-1">Risposta</label>
         <input name="answer" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="{{ sub.answer }}" oninput="this.value = this.value.replace(/\D/g, '')"
-               class="w-full border-2 rounded-lg px-4 py-3 text-3xl font-mono text-center tracking-widest focus:border-blue-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-3xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
       </div>
       <div class="flex gap-3 pt-2">
-        <button type="submit" class="bg-blue-700 text-white px-6 py-2 rounded hover:bg-blue-800">Salva</button>
-        <a href="/inserimento/{{ comp.id }}/consegne{% if query %}?{{ query }}{% endif %}" class="px-6 py-2 rounded border hover:bg-gray-50">Annulla</a>
+        <button type="submit" class="btn btn-primario">Salva</button>
+        <a href="/inserimento/{{ comp.id }}/consegne{% if query %}?{{ query }}{% endif %}" class="btn btn-secondario">Annulla</a>
       </div>
     </form>
   </div>

@@ -2,8 +2,8 @@
 {% block title %}Admin — Gare di Mate{% endblock %}
 {% block content %}
 <div class="flex items-center justify-between mb-4">
-  <h1 class="text-2xl font-bold">Gestione Gare</h1>
-  <a href="/admin/crea" class="bg-blue-700 text-white px-4 py-2 rounded hover:bg-blue-800">+ Nuova gara</a>
+  <h1 class="titolo-pagina">Gestione Gare</h1>
+  <a href="/admin/crea" class="btn btn-primario">+ Nuova gara</a>
 </div>
 
 {% if request.query_params.get('errore') %}
@@ -15,10 +15,9 @@
 
 <div class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 mb-4 space-y-3">
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <span class="text-blue-500 text-lg">🌐</span>
     <span class="text-sm text-blue-700 font-medium">Gli altri dispositivi si collegano su:</span>
     <span class="font-mono font-bold text-blue-900 text-base">https://{{ local_ip }}:{{ https_port }}</span>
-    <span class="text-xs text-blue-700 basis-full pl-8">
+    <span class="text-xs text-blue-700 basis-full">
       Collegamento cifrato. Alla prima apertura il browser mostra un avviso di sicurezza: è normale
       (il certificato è creato da Gare di Mate), si accetta una volta per dispositivo.
       {% if impronta %}<br>Per controllare che sia proprio questo computer, l'impronta SHA-256 del certificato
@@ -26,7 +25,6 @@
     </span>
   </div>
   <div class="flex flex-wrap items-center gap-3">
-    <span class="text-blue-500 text-lg">🔑</span>
     {% if access_password_set %}
       <span class="text-sm text-blue-700 font-medium">Password di accesso impostata.</span>
     {% else %}
@@ -36,17 +34,17 @@
           {% if access_password_set %}data-conferma="Cambiare la password? Tutti i dispositivi collegati dovranno rifare l'accesso." data-conferma-ok="Cambia password"{% endif %}>
       <input name="password" type="password" required minlength="{{ min_password }}" placeholder="Nuova password (min. {{ min_password }})"
              class="border rounded px-3 py-1.5 text-sm">
-      <button class="bg-blue-700 text-white px-3 py-1.5 rounded text-sm hover:bg-blue-800">
+      <button class="btn btn-primario btn-sm">
         {% if access_password_set %}Cambia{% else %}Imposta{% endif %}
       </button>
     </form>
   </div>
 </div>
 
-<details id="sicurezza" class="bg-white rounded-lg shadow mb-6 scroll-mt-4"
+<details id="sicurezza" class="bg-white rounded-lg border mb-6 scroll-mt-4"
          {% if request.query_params.get('esito') or request.query_params.get('errore') or blocchi %}open{% endif %}>
   <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center gap-2">
-    <span class="font-semibold">🔒 Dispositivi collegati ({{ sessioni|length }})</span>
+    <span class="font-semibold">Dispositivi collegati ({{ sessioni|length }})</span>
     {% if blocchi %}<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800">Tentativi di accesso bloccati</span>{% endif %}
     <span class="text-xs text-gray-500">Ogni accesso con la password è un dispositivo a sé, scollegabile da qui</span>
   </summary>
@@ -78,7 +76,7 @@
     </table>
     <form method="post" action="/admin/dispositivi/scollega-tutti"
           data-conferma="Scollegare tutti i dispositivi?&#10;&#10;Dovranno rifare l'accesso con la password." data-conferma-ok="Scollega tutti">
-      <button class="text-sm bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded">Scollega tutti</button>
+      <button class="btn btn-secondario btn-sm">Scollega tutti</button>
     </form>
     {% else %}
     <p class="text-sm text-gray-500">Nessun dispositivo collegato.</p>
@@ -89,7 +87,7 @@
       <span class="text-red-800">Accesso bloccato per troppi tentativi errati:
         {% for ip, sec in blocchi %}<span class="font-mono">{{ ip }}</span> ({{ sec }} s){% if not loop.last %}, {% endif %}{% endfor %}</span>
       <form method="post" action="/admin/sicurezza/sblocca" class="ml-auto">
-        <button class="bg-white border border-red-300 text-red-700 hover:bg-red-50 px-3 py-1 rounded text-sm">Togli i blocchi</button>
+        <button class="btn btn-secondario btn-sm">Togli i blocchi</button>
       </form>
     </div>
     {% endif %}
@@ -99,7 +97,7 @@
       <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Eventi recenti</p>
       <ul class="text-sm space-y-0.5">
         {% for quando, testo in eventi %}
-        <li><span class="font-mono text-gray-500 text-xs mr-2">{{ quando.strftime('%H:%M:%S') }}</span>{{ testo }}</li>
+        <li><span class="tabular-nums text-gray-500 text-xs mr-2">{{ quando.strftime('%H:%M:%S') }}</span>{{ testo }}</li>
         {% endfor %}
       </ul>
     </div>
@@ -110,7 +108,7 @@
 {% if comps %}
 <div class="space-y-3">
   {% for comp in comps %}
-  <div class="bg-white rounded-lg shadow p-4 flex items-center justify-between">
+  <div class="bg-white rounded-lg border p-4 flex items-center justify-between">
     <div>
       <span class="font-semibold text-lg">{{ comp.name }}</span>
       {% if comp.date %}<span class="text-gray-500 text-sm ml-2">{{ comp.date }}</span>{% endif %}
@@ -122,13 +120,13 @@
         {{ etichetta_stato(comp.status) }}
       </span>    </div>
     <div class="flex gap-2">
-      <a href="/admin/gara/{{ comp.id }}" class="bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded text-sm">Gestisci</a>
+      <a href="/admin/gara/{{ comp.id }}" class="btn btn-secondario btn-sm">Gestisci</a>
       <form method="post" action="/admin/gara/{{ comp.id }}/copia">
-        <button class="bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded text-sm">Copia</button>
+        <button class="btn btn-secondario btn-sm">Copia</button>
       </form>
       <form method="post" action="/admin/gara/{{ comp.id }}/elimina"
             data-conferma="Eliminare la gara {{ comp.name }}?&#10;&#10;Verranno cancellate anche squadre, problemi e consegne." data-conferma-ok="Elimina la gara">
-        <button class="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded text-sm">Elimina</button>
+        <button class="btn btn-pericolo btn-sm">Elimina</button>
       </form>
     </div>
   </div>
@@ -136,12 +134,12 @@
 </div>
 {% else %}
 <p class="text-gray-500">{% if archiviate %}Nessuna gara in corso o da svolgere.{% else %}Nessuna gara creata.{% endif %}
-  <a href="/admin/crea" class="text-blue-600 hover:underline">Crea una nuova gara</a>.</p>
+  <a href="/admin/crea" class="link">Crea una nuova gara</a>.</p>
 {% endif %}
 
 {# Le gare archiviate (da sole 24 ore dopo la fine, o dall'Admin) stanno in una pagina a parte. #}
 <div class="mt-6 pt-4 border-t text-sm">
-  <a href="/admin/archivio" class="text-gray-600 hover:underline">📦 Archivio{% if archiviate %} ({{ archiviate }} {{ 'gara' if archiviate == 1 else 'gare' }}){% else %} (vuoto){% endif %}</a>
+  <a href="/admin/archivio" class="text-gray-600 hover:underline">Archivio{% if archiviate %} ({{ archiviate }} {{ 'gara' if archiviate == 1 else 'gare' }}){% else %} (vuoto){% endif %}</a>
 </div>
 
 {# Una gara alla volta: dopo la risposta compare l'eventuale successiva. #}

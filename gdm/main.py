@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -53,7 +53,7 @@ async def access_gate(request: Request, call_next):
     request.state.is_local = local
     request.state.session = None
     path = request.url.path
-    if local or path == "/accesso" or path.startswith("/static/"):
+    if local or path in ("/accesso", "/favicon.ico") or path.startswith("/static/"):
         return await call_next(request)
     session = auth.get_session(request)
     if session is None:
@@ -228,6 +228,12 @@ async def broadcast_loop():
             log.exception("Errore nel ciclo di aggiornamento (si riprova tra un secondo)")
         finally:
             db.close()
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """Icona chiesta dai browser in automatico (le pagine indicano anche la versione SVG)."""
+    return FileResponse(STATIC_DIR / "favicon.ico", media_type="image/x-icon")
 
 
 @app.get("/", response_class=HTMLResponse)

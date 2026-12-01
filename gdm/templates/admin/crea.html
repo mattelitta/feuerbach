@@ -2,8 +2,8 @@
 {% block title %}Nuova gara — Admin{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto">
-  <h1 class="text-2xl font-bold mb-6">Nuova gara</h1>
-  <form method="post" action="/admin/crea" class="bg-white rounded-lg shadow p-6 space-y-4">
+  <h1 class="titolo-pagina mb-6">Nuova gara</h1>
+  <form method="post" action="/admin/crea" class="bg-white rounded-lg border p-6 space-y-4">
 
     <div class="grid grid-cols-2 gap-4">
       <div class="col-span-2">
@@ -116,8 +116,8 @@
     </div>
 
     <div class="flex gap-3 pt-2">
-      <button type="submit" class="bg-blue-700 text-white px-6 py-2 rounded hover:bg-blue-800">Crea gara</button>
-      <a href="/admin/" class="px-6 py-2 rounded border hover:bg-gray-50">Annulla</a>
+      <button type="submit" class="btn btn-primario">Crea gara</button>
+      <a href="/admin/" class="btn btn-secondario">Annulla</a>
     </div>
   </form>
 </div>

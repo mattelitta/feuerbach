@@ -2,7 +2,7 @@
 {% block title %}Archivio — Gare di Mate{% endblock %}
 {% block content %}
 <div class="flex items-center justify-between mb-4">
-  <h1 class="text-2xl font-bold">📦 Archivio</h1>
+  <h1 class="titolo-pagina">Archivio</h1>
   <a href="/admin/" class="text-sm text-gray-500 hover:underline">← Tutte le gare</a>
 </div>
 <p class="text-sm text-gray-600 mb-4">
@@ -14,7 +14,7 @@
 {% if comps %}
 <div class="space-y-3">
   {% for comp in comps %}
-  <div class="bg-white rounded-lg shadow p-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="bg-white rounded-lg border p-4 flex flex-wrap items-center justify-between gap-3">
     <div>
       <span class="font-semibold text-lg">{{ comp.name }}</span>
       {% if comp.date %}<span class="text-gray-500 text-sm ml-2">{{ comp.date }}</span>{% endif %}
@@ -22,17 +22,17 @@
         {% if comp.archived_manual %}Archiviata a mano{% else %}Archiviata da sola{% endif %}</span>
     </div>
     <div class="flex gap-2">
-      <a href="/admin/gara/{{ comp.id }}" class="bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded text-sm">Gestisci</a>
+      <a href="/admin/gara/{{ comp.id }}" class="btn btn-secondario btn-sm">Gestisci</a>
       <form method="post" action="/admin/gara/{{ comp.id }}/archivio">
         <input type="hidden" name="torna" value="archivio">
-        <button class="bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded text-sm">De-archivia</button>
+        <button class="btn btn-secondario btn-sm">De-archivia</button>
       </form>
       <form method="post" action="/admin/gara/{{ comp.id }}/copia">
-        <button class="bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded text-sm">Copia</button>
+        <button class="btn btn-secondario btn-sm">Copia</button>
       </form>
       <form method="post" action="/admin/gara/{{ comp.id }}/elimina"
             data-conferma="Eliminare la gara {{ comp.name }}?&#10;&#10;Verranno cancellate anche squadre, problemi e consegne." data-conferma-ok="Elimina la gara">
-        <button class="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded text-sm">Elimina</button>
+        <button class="btn btn-pericolo btn-sm">Elimina</button>
       </form>
     </div>
   </div>

@@ -6,16 +6,16 @@
 <div class="grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2 mb-4">
   <a href="/inserimento/" class="justify-self-start text-sm text-gray-500 hover:underline whitespace-nowrap">← Tutte le gare</a>
   <div class="text-center col-span-2 sm:col-span-1 order-first sm:order-none">
-    <h1 class="text-2xl sm:text-3xl font-bold leading-tight">{{ comp.name }}</h1>
+    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight">{{ comp.name }}</h1>
     {% if comp.date %}<span class="text-sm text-gray-500">{{ comp.date }}</span>{% endif %}
   </div>
   <a href="/inserimento/{{ comp.id }}/consegne"
-     class="justify-self-end text-sm bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded whitespace-nowrap">📋 Storico consegne</a>
+     class="btn btn-secondario btn-sm justify-self-end whitespace-nowrap">Storico consegne</a>
 </div>
 
 {% if request.query_params.get('errore') %}
 <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 font-medium">
-  ⚠️ {{ request.query_params.get('errore') }}
+  {{ request.query_params.get('errore') }}
 </div>
 {% endif %}
 
@@ -35,14 +35,14 @@
      l'etichetta sopra il tempo, così ogni voce sta nella sua metà anche su un telefono; da 640 px in su
      una riga: stato e fine gara a sinistra, le scadenze distribuite nel resto, etichetta accanto al tempo.
      Il -ml-2 dei tempi annulla il ml-2 della prima parte quando sono sotto l'etichetta. #}
-  <div class="md:col-span-2 bg-white rounded-lg shadow px-3 py-2 grid grid-cols-2 items-start gap-x-2 gap-y-1
-              sm:flex sm:flex-wrap sm:items-center sm:gap-x-4">
+  <div class="md:col-span-2 bg-white rounded-lg border px-3 py-2 grid grid-cols-2 items-start gap-x-2 gap-y-1
+ sm:flex sm:flex-wrap sm:items-center sm:gap-x-4">
     <div class="voce-stato flex flex-col items-start sm:flex-row sm:items-center sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg">
       <span class="text-sm text-gray-500">Stato</span>
       <div class="flex flex-wrap items-center gap-y-1 -ml-2 sm:ml-0">
         <span class="ml-2 px-2.5 py-0.5 rounded-full text-sm font-semibold" :class="classeStato()" x-text="etichettaStato()"></span>
         <span x-show="locked" x-cloak class="ml-2 px-2.5 py-0.5 rounded-full text-sm font-semibold bg-red-100 text-red-800">
-          📦 Gara archiviata
+          Gara archiviata
         </span>
       </div>
     </div>
@@ -54,7 +54,7 @@
         <div class="flex flex-wrap sm:flex-nowrap items-baseline gap-x-2 sm:ml-2">
           <template x-for="(parte, i) in fine()" :key="i">
             <span x-show="parte" x-text="parte" class="whitespace-nowrap"
-                  :class="i === 1 ? 'font-mono text-2xl font-bold' : 'text-sm'"></span>
+                  :class="i === 1 ? 'tabular-nums text-2xl font-bold' : 'text-sm'"></span>
           </template>
         </div>
       </div>
@@ -71,7 +71,7 @@
             <div class="flex flex-wrap sm:flex-nowrap items-baseline gap-x-2 sm:ml-2">
               <template x-for="(parte, i) in s.parti" :key="i">
                 <span x-show="parte" x-text="parte" class="whitespace-nowrap"
-                      :class="i === 1 ? 'font-mono text-2xl font-bold' : 'text-sm'"></span>
+                      :class="i === 1 ? 'tabular-nums text-2xl font-bold' : 'text-sm'"></span>
               </template>
             </div>
           </div>
@@ -88,13 +88,13 @@
 
   <div x-show="locked" {% if not comp.insertions_locked %}x-cloak{% endif %}
        class="md:col-span-2 bg-red-50 border border-red-300 text-red-800 rounded-lg px-4 py-3">
-    <span class="font-semibold">📦 La gara è archiviata: non si accettano più inserimenti.</span>
+    <span class="font-semibold">La gara è archiviata: non si accettano più inserimenti.</span>
     Non si possono registrare né modificare jolly e soluzioni, a meno che l'Admin non la de-archivi.
   </div>
 
   <!-- Inserimento Jolly -->
-  <div class="bg-white rounded-lg shadow p-5">
-    <h2 class="font-semibold text-lg mb-4">🃏 Jolly</h2>
+  <div class="bg-white rounded-lg border p-5">
+    <h2 class="font-semibold text-lg mb-4">Jolly</h2>
     <form method="post" action="/inserimento/{{ comp.id }}/jolly" class="space-y-3" novalidate
           @submit.prevent="inviaJolly($event)">
       <div>
@@ -102,20 +102,19 @@
         <input x-ref="j_squadra" x-model="jSquadra" @input="errJolly = ''" name="team_number" type="text"
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoJolly === 'squadra' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl font-mono text-center tracking-widest focus:border-blue-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
       </div>
       <div>
         <label class="block text-sm font-medium mb-1">ID Problema</label>
         <input x-ref="j_problema" x-model="jProblema" @input="errJolly = ''" name="problem_number" type="text"
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoJolly === 'problema' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl font-mono text-center tracking-widest focus:border-blue-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
       </div>
       <p x-show="errJolly" x-cloak x-text="errJolly"
          class="bg-red-50 border border-red-300 text-red-700 rounded-lg px-3 py-2 text-sm font-medium"></p>
       <button type="submit" :disabled="!puoInviare" {% if not started or comp.insertions_locked %}disabled{% endif %}
-              class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 text-lg
-                     disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-purple-600">
+              class="btn btn-primario btn-lg w-full">
         Registra Jolly
       </button>
     </form>
@@ -128,7 +127,7 @@
       <div class="flex flex-wrap gap-1.5">
         <template x-for="t in senzaJolly()" :key="t.n">
           <span class="px-2 py-0.5 rounded text-sm font-medium" :class="classeSenzaJolly()">
-            <span class="font-mono" x-text="due(t.n)"></span> <span x-text="t.nome"></span>
+            <span class="tabular-nums" x-text="due(t.n)"></span> <span x-text="t.nome"></span>
           </span>
         </template>
         <span x-show="senzaJolly().length === 0" class="text-sm text-green-700 font-medium">
@@ -139,9 +138,9 @@
       <form method="post" action="/inserimento/{{ comp.id }}/jolly-mancanti" class="mt-3"
             x-show="faseJolly() === 'scaduto' && senzaJolly().length > 0 && !locked" x-cloak
             @submit.prevent="assegnaMancanti($event)">
-        <button class="w-full bg-red-600 text-white py-2.5 rounded-lg font-semibold hover:bg-red-700">
-          Assegna il jolly sul problema {{ "%02d"|format(jolly_predefinito) }}
-          alle squadre senza jolly (<span x-text="senzaJolly().length"></span>)
+        <button class="btn btn-primario w-full">
+          <span>Assegna il jolly sul problema {{ "%02d"|format(jolly_predefinito) }}
+          alle squadre senza jolly (<span x-text="senzaJolly().length"></span>)</span>
         </button>
       </form>
       {% endif %}
@@ -155,8 +154,8 @@
       <div class="border rounded divide-y">
         <template x-for="(t, i) in conJolly()" :key="t.n">
           <div class="flex justify-between gap-3 px-2 py-1 text-sm" :class="i % 2 ? '' : 'bg-gray-50'">
-            <span><span class="font-mono text-gray-400" x-text="due(t.n)"></span> <span x-text="t.nome"></span></span>
-            <span class="font-mono font-semibold" x-text="'P' + due(jolly[t.n])"></span>
+            <span><span class="tabular-nums text-gray-400" x-text="due(t.n)"></span> <span x-text="t.nome"></span></span>
+            <span class="tabular-nums font-semibold" x-text="'P' + due(jolly[t.n])"></span>
           </div>
         </template>
       </div>
@@ -164,35 +163,34 @@
   </div>
 
   <!-- Inserimento Soluzione -->
-  <div class="bg-white rounded-lg shadow p-5">
-    <h2 class="font-semibold text-lg mb-4">✏️ Soluzione</h2>
+  <div class="bg-white rounded-lg border p-5">
+    <h2 class="font-semibold text-lg mb-4">Soluzione</h2>
     <form @submit.prevent="apriConferma($event)" class="space-y-3" novalidate>
       <div>
         <label class="block text-sm font-medium mb-1">ID Squadra</label>
         <input x-ref="s_squadra" x-model="squadra" @input="errSol = ''" name="team_number" type="text"
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoSol === 'squadra' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl font-mono text-center tracking-widest focus:border-blue-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
       </div>
       <div>
         <label class="block text-sm font-medium mb-1">ID Problema</label>
         <input x-ref="s_problema" x-model="problema" @input="errSol = ''" name="problem_number" type="text"
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoSol === 'problema' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl font-mono text-center tracking-widest focus:border-blue-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
       </div>
       <div>
         <label class="block text-sm font-medium mb-1">Risposta</label>
         <input x-ref="s_risposta" x-model="risposta" @input="errSol = ''" name="answer" type="text"
                inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="autoAvanza(this)"
                :class="campoSol === 'risposta' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-3xl font-mono text-center tracking-widest focus:border-green-500 outline-none">
+               class="w-full border-2 rounded-lg px-4 py-3 text-3xl tabular-nums text-center tracking-widest focus:border-green-500 outline-none">
       </div>
       <p x-show="errSol" x-cloak x-text="errSol"
          class="bg-red-50 border border-red-300 text-red-700 rounded-lg px-3 py-2 text-sm font-medium"></p>
       <button type="submit" :disabled="!puoInviare" {% if not started or comp.insertions_locked %}disabled{% endif %}
-              class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 text-lg
-                     disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-green-600">
+              class="btn btn-primario btn-lg w-full">
         Consegna
       </button>
     </form>
@@ -209,15 +207,15 @@
       <div class="space-y-3 mb-4 text-center">
         <div>
           <span class="text-sm text-gray-500 block">Squadra</span>
-          <span class="font-mono text-3xl font-bold" x-text="squadra.padStart(2,'0')"></span>
+          <span class="tabular-nums text-3xl font-bold" x-text="squadra.padStart(2,'0')"></span>
         </div>
         <div>
           <span class="text-sm text-gray-500 block">Problema</span>
-          <span class="font-mono text-3xl font-bold" x-text="problema.padStart(2,'0')"></span>
+          <span class="tabular-nums text-3xl font-bold" x-text="problema.padStart(2,'0')"></span>
         </div>
         <div>
           <span class="text-sm text-gray-500 block">Risposta</span>
-          <span class="font-mono text-4xl font-bold tracking-widest" x-text="risposta.padStart(4,'0')"></span>
+          <span class="tabular-nums text-4xl font-bold tracking-widest" x-text="risposta.padStart(4,'0')"></span>
         </div>
       </div>
       <!-- Esito -->
@@ -227,14 +225,13 @@
       </div>
       <div class="flex gap-3">
         <button @click="annulla()"
-                class="flex-1 border-2 border-gray-300 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-50 text-lg
-                       focus:outline-none focus:ring-4 focus:ring-blue-300">
+                class="btn btn-secondario btn-lg flex-1 focus:outline-none focus:ring-4 focus:ring-blue-300">
           Annulla
         </button>
         {# Selezionato all'apertura: un solo Invio conferma la consegna. #}
         <button x-ref="conferma" @click="conferma()"
-                class="flex-1 py-3 rounded-xl font-semibold text-white text-lg focus:outline-none focus:ring-4"
-                :class="corretta ? 'bg-green-600 hover:bg-green-700 focus:ring-green-300' : 'bg-red-500 hover:bg-red-600 focus:ring-red-300'">
+                class="btn btn-lg flex-1 text-white focus:outline-none focus:ring-4"
+                :class="corretta ? 'bg-green-700 hover:bg-green-800 focus:ring-green-300' : 'bg-red-700 hover:bg-red-800 focus:ring-red-300'">
           Conferma
         </button>
       </div>
@@ -252,23 +249,23 @@
 
 <!-- Riferimento rapido squadre/problemi -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-  <div class="bg-white rounded-lg shadow p-4">
+  <div class="bg-white rounded-lg border p-4">
     <h3 class="font-medium text-sm text-gray-600 mb-2">Squadre</h3>
     <div class="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
       {% for team in teams %}
       <div class="flex gap-1">
-        <span class="font-mono text-gray-400 w-6">{{ "%02d"|format(team.number) }}</span>
+        <span class="tabular-nums text-gray-400 w-6">{{ "%02d"|format(team.number) }}</span>
         <span>{{ team.name }}{% if team.is_guest %} <span class="text-orange-400 text-xs">ospite</span>{% endif %}</span>
       </div>
       {% endfor %}
     </div>
   </div>
-  <div class="bg-white rounded-lg shadow p-4">
+  <div class="bg-white rounded-lg border p-4">
     <h3 class="font-medium text-sm text-gray-600 mb-2">Problemi</h3>
     <div class="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
       {% for prob in problems %}
       <div class="flex gap-1">
-        <span class="font-mono text-gray-400 w-6">{{ "%02d"|format(prob.number) }}</span>
+        <span class="tabular-nums text-gray-400 w-6">{{ "%02d"|format(prob.number) }}</span>
         <span>{{ prob.name }}</span>
       </div>
       {% endfor %}

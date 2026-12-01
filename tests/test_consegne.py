@@ -23,9 +23,9 @@ for op, (t, p, a) in [(A, (1, 1, "0042")), (A, (2, 1, "0000")), (B, (1, 2, "0137
 C = "/inserimento/1/consegne"
 st, _, b = req(C, op=A)
 check("senza filtri: 4 consegne", st == 200 and nrows(b) == 4 and "4 consegne" in b)
-check("di default la più recente in alto (#4 prima di #1)", b.find('font-mono">4</td>') < b.find('font-mono">1</td>'))
+check("di default la più recente in alto (#4 prima di #1)", b.find('tabular-nums">4</td>') < b.find('tabular-nums">1</td>'))
 st, _, b = req(C + "?ordine=crescente", op=A)
-check("'più vecchie in alto' inverte l'ordine", b.find('font-mono">1</td>') < b.find('font-mono">4</td>'))
+check("'più vecchie in alto' inverte l'ordine", b.find('tabular-nums">1</td>') < b.find('tabular-nums">4</td>'))
 st, _, b = req(C + "?mie=1", op=A)
 check("dispositivo A, solo le sue: 2", nrows(b) == 2 and "2 di 4 consegne" in b)
 st, _, b = req(C + "?mie=1", op=B)
@@ -41,7 +41,7 @@ check("'Tutte'/'Tutti' (parametri vuoti) non danno errore", st == 200 and nrows(
 st, _, b = req(C + f"?squadra={team[4]}")
 check("nessun risultato: messaggio dedicato", nrows(b) == 0 and "Nessuna consegna corrisponde ai filtri" in b)
 st, _, b = req(C + f"?problema={prob[2]}")
-check("numerazione cronologica conservata (P02 resta #3)", 'font-mono">3</td>' in b)
+check("numerazione cronologica conservata (P02 resta #3)", 'tabular-nums">3</td>' in b)
 
 q = f"squadra={team[1]}"
 sub_ids = re.findall(r"/consegne/(\d+)/modifica", req(C + "?" + q)[2])

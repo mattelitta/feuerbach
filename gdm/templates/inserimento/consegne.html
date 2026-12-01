@@ -2,13 +2,13 @@
 {% block title %}Storico consegne — {{ comp.name }}{% endblock %}
 {% block content %}
 <div class="flex items-center justify-between gap-3 mb-4">
-  <h1 class="text-xl font-bold">Storico consegne — {{ comp.name }}</h1>
-  <a href="/inserimento/{{ comp.id }}" class="text-sm bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded whitespace-nowrap">← Inserimento</a>
+  <h1 class="titolo-pagina">Storico consegne — {{ comp.name }}</h1>
+  <a href="/inserimento/{{ comp.id }}" class="btn btn-secondario btn-sm whitespace-nowrap">← Inserimento</a>
 </div>
 
 {% if request.query_params.get('errore') %}
 <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-3 font-medium">
-  ⚠️ {{ request.query_params.get('errore') }}
+  {{ request.query_params.get('errore') }}
 </div>
 {% endif %}
 {% if request.query_params.get('esito') %}
@@ -18,7 +18,7 @@
 {% endif %}
 {% if comp.insertions_locked %}
 <div class="bg-red-50 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-3">
-  📦 La gara è archiviata: le consegne non si possono aggiungere, modificare né eliminare.
+  La gara è archiviata: le consegne non si possono aggiungere, modificare né eliminare.
 </div>
 {% endif %}
 
@@ -27,9 +27,9 @@
 {% set limite = [comp.duration_minutes * 60, comp.elapsed_seconds()]|min %}
 {% set messaggio = request.query_params.get('esito', '') ~ request.query_params.get('errore', '') %}
 {% set da_qui = 'Consegna aggiunta' in messaggio or 'Consegna non aggiunta' in messaggio %}
-<details class="bg-white rounded-lg shadow mb-3" {% if da_qui %}open{% endif %}>
+<details class="bg-white rounded-lg border mb-3" {% if da_qui %}open{% endif %}>
   <summary class="px-4 py-2.5 cursor-pointer font-medium text-sm select-none">
-    ➕ Aggiungi una consegna con il suo tempo di gara <span class="text-xs text-gray-400 font-normal ml-1">(solo Admin)</span>
+    Aggiungi una consegna con il suo tempo di gara <span class="text-xs text-gray-400 font-normal ml-1">(solo Admin)</span>
   </summary>
   <form method="post" action="/inserimento/{{ comp.id }}/consegne/aggiungi{% if query %}?{{ query }}{% endif %}"
         class="px-4 pb-4 pt-1 flex flex-wrap items-end gap-3">
@@ -54,24 +54,24 @@
     <div>
       <label class="block text-xs font-medium text-gray-500 mb-1">Risposta</label>
       <input name="answer" required inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="this.value = this.value.replace(/\D/g, '')"
-             class="border rounded px-2 py-1.5 text-sm font-mono w-20 text-center">
+             class="border rounded px-2 py-1.5 text-sm tabular-nums w-20 text-center">
     </div>
     <div>
       {# Proposto il tempo attuale; il limite lo controlla il server (a gara in corso cresce). #}
       <label class="block text-xs font-medium text-gray-500 mb-1">Tempo di gara (non oltre quello attuale)</label>
       <div class="flex items-center gap-1 text-sm">
         <input name="minutes" type="number" min="0" value="{{ (limite // 60)|int }}"
-               class="border rounded px-2 py-1.5 font-mono w-16 text-center"> min
+               class="border rounded px-2 py-1.5 tabular-nums w-16 text-center"> min
         <input name="seconds" type="number" min="0" max="59" value="{{ (limite % 60)|int }}"
-               class="border rounded px-2 py-1.5 font-mono w-16 text-center ml-1"> s
+               class="border rounded px-2 py-1.5 tabular-nums w-16 text-center ml-1"> s
       </div>
     </div>
-    <button class="bg-blue-700 text-white px-4 py-1.5 rounded hover:bg-blue-800 text-sm">Aggiungi consegna</button>
+    <button class="btn btn-primario btn-sm">Aggiungi consegna</button>
   </form>
 </details>
 {% endif %}
 
-<form method="get" class="bg-white rounded-lg shadow p-3 mb-3 flex flex-wrap items-end gap-4">
+<form method="get" class="bg-white rounded-lg border p-3 mb-3 flex flex-wrap items-end gap-4">
   <div>
     <label class="block text-xs font-medium text-gray-500 mb-1">Ordine</label>
     <select name="ordine" onchange="this.form.submit()" class="border rounded px-2 py-1.5 text-sm">
@@ -102,14 +102,14 @@
     Solo inserite da questo dispositivo
   </label>
   {% if filtri_attivi %}
-  <a href="/inserimento/{{ comp.id }}/consegne{% if crescente %}?ordine=crescente{% endif %}" class="text-sm text-blue-600 hover:underline py-1.5">Azzera filtri</a>
+  <a href="/inserimento/{{ comp.id }}/consegne{% if crescente %}?ordine=crescente{% endif %}" class="text-sm link py-1.5">Azzera filtri</a>
   {% endif %}
   <span class="ml-auto text-sm text-gray-500 py-1.5">
     {% if filtri_attivi %}{{ shown }} di {{ total }} consegne{% else %}{{ total }} consegne{% endif %}
   </span>
 </form>
 
-<div class="bg-white rounded-lg shadow overflow-x-auto">  {# su telefono la tabella scorre di lato #}
+<div class="bg-white rounded-lg border overflow-x-auto">  {# su telefono la tabella scorre di lato #}
   <table class="w-full text-sm">
     <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
       <tr>
@@ -128,18 +128,18 @@
       {% if tipo == 'avanzamento' %}
       {% set adj = sub %}
       <tr class="bg-blue-50">
-        <td class="px-4 py-2 text-blue-500">⏩</td>
+        <td class="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-600">Tempo</td>
         <td colspan="4" class="px-4 py-2 text-blue-900">
           Tempo di gara avanzato di <strong>{{ durata(adj.seconds) }}</strong>
           <span class="text-xs text-blue-700 ml-1">
             {% if adj.reason == 'ripresa' %}(dopo una chiusura del programma){% else %}(avanzamento manuale){% endif %}
           </span>
         </td>
-        <td class="px-4 py-2 font-mono text-blue-800 whitespace-nowrap">{{ mmss(adj.game_seconds_at) }} → {{ mmss(adj.game_seconds_at + adj.seconds) }}</td>
+        <td class="px-4 py-2 tabular-nums text-blue-800 whitespace-nowrap">{{ mmss(adj.game_seconds_at) }} → {{ mmss(adj.game_seconds_at + adj.seconds) }}</td>
         <td></td>
         <td class="px-4 py-2 text-xs">
           {% if request.state.is_local %}
-          <a href="/admin/gara/{{ comp.id }}#tempo" class="text-blue-600 hover:underline">Modifica in Admin</a>
+          <a href="/admin/gara/{{ comp.id }}#tempo" class="link">Modifica in Admin</a>
           {% else %}
           <span class="text-gray-400">Solo Admin</span>
           {% endif %}
@@ -149,16 +149,16 @@
       {% set team = teams[sub.team_id] %}
       {% set prob = problems[sub.problem_id] %}
       <tr class="{% if sub.is_correct %}bg-green-50{% else %}bg-red-50{% endif %} hover:brightness-95">
-        <td class="px-4 py-2 text-gray-400 font-mono">{{ idx }}</td>
+        <td class="px-4 py-2 text-gray-400 tabular-nums">{{ idx }}</td>
         <td class="px-4 py-2">
-          <span class="font-mono text-gray-400">{{ "%02d"|format(team.number) }}</span>
+          <span class="tabular-nums text-gray-400">{{ "%02d"|format(team.number) }}</span>
           {{ team.name }}
         </td>
         <td class="px-4 py-2">
-          <span class="font-mono text-gray-400">{{ "%02d"|format(prob.number) }}</span>
+          <span class="tabular-nums text-gray-400">{{ "%02d"|format(prob.number) }}</span>
           {{ prob.name }}
         </td>
-        <td class="px-4 py-2 font-mono font-bold">{{ sub.answer }}</td>
+        <td class="px-4 py-2 tabular-nums font-bold">{{ sub.answer }}</td>
         <td class="px-4 py-2">
           {% if sub.is_correct %}
             <span class="text-green-700 font-semibold">✓ Corretta</span>
@@ -166,7 +166,7 @@
             <span class="text-red-700 font-semibold">✗ Errata</span>
           {% endif %}
         </td>
-        <td class="px-4 py-2 font-mono text-gray-600">
+        <td class="px-4 py-2 tabular-nums text-gray-600">
           {% set mins = (sub.game_seconds // 60)|int %}
           {% set secs = (sub.game_seconds % 60)|int %}
           {{ "%02d:%02d"|format(mins, secs) }}
@@ -185,7 +185,7 @@
           {% else %}
           <div class="flex gap-2">
             <a href="/inserimento/{{ comp.id }}/consegne/{{ sub.id }}/modifica{% if query %}?{{ query }}{% endif %}"
-               class="text-blue-600 hover:underline text-xs">Modifica</a>
+               class="link text-xs">Modifica</a>
             <form method="post" action="/inserimento/{{ comp.id }}/consegne/{{ sub.id }}/elimina{% if query %}?{{ query }}{% endif %}"
                   data-conferma="Eliminare questa consegna?" data-conferma-ok="Elimina">
               <button class="text-red-500 hover:underline text-xs">Elimina</button>

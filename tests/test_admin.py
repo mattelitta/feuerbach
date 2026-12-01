@@ -223,6 +223,41 @@ for elenco in ("/admin/", "/regia/", "/inserimento/", "/display/"):
     check(f"{elenco}: stato in italiano ({ETICHETTE[stato1]}), non '{stato1}'",
           ETICHETTE[stato1] in b and re.search(rf">\s*{stato1}\s*<", b) is None)
 
+# --- aspetto: niente emoji in nessuna pagina, favicon ---
+EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿⏩-⏺⌚⌛▶◀]")
+radice_t = pathlib.Path(__file__).resolve().parent.parent / "gdm" / "templates"
+con_emoji = {str(f.relative_to(radice_t)): sorted(set(c for c in EMOJI.findall(f.read_text(encoding="utf-8")) if c not in "✓✗✕"))
+             for f in radice_t.rglob("*.html")}
+con_emoji = {k: v for k, v in con_emoji.items() if v}
+check("nessuna emoji nelle pagine (amministrazione, regia, inserimento, display)", not con_emoji, str(con_emoji))
+home = req("/admin/")[2]
+check("favicon indicata nelle pagine (SVG, PNG, icona per il telefono) e logo nella barra",
+      'rel="icon" href="/static/favicon.svg"' in home and "apple-touch-icon" in home
+      and '<img src="/static/logo-chiaro.svg"' in home)
+import urllib.request as _ur  # noqa: E402  (l'icona è binaria: niente req(), che decodifica il testo)
+with _ur.urlopen(BASE + "/favicon.ico", timeout=10) as ico:
+    check("/favicon.ico servita (per i browser che la chiedono da soli)",
+          ico.status == 200 and ico.headers["content-type"] == "image/x-icon" and ico.read(4) == b"\x00\x00\x01\x00")
+
+# --- aspetto sobrio: pulsanti a classi comuni, niente pulsanti a colori pieni, schede piatte, Inter incluso ---
+st, _, tema = req("/static/css/tema.css")
+check("foglio dello stile comune servito e collegato prima di quello scuro",
+      st == 200 and ".btn-primario" in tema and "html.scuro .btn-secondario" in tema
+      and home.index("/static/css/tema.css") < home.index("/static/css/scuro.css"))
+with _ur.urlopen(BASE + "/static/fonts/inter-latin-var.woff2", timeout=10) as fnt:
+    check("carattere Inter incluso nel programma (funziona senza Internet)", fnt.status == 200 and fnt.read(4) == b"wOF2")
+check("barra superiore ardesia, con la sezione corrente evidenziata",
+      'class="barra ' in home and 'barra-link text-sm attivo">Admin<' in home and "bg-blue-700" not in home)
+PIENI = re.compile(r'(?<![:\w])class="[^"]*\bbg-(blue|green|purple|orange|yellow)-(500|600|700)\b[^"]*"')
+pieni = {str(f.relative_to(radice_t)): len(PIENI.findall(f.read_text(encoding="utf-8")))
+         for f in radice_t.rglob("*.html") if f.parent.name != "display"}
+pieni = {k: v for k, v in pieni.items() if v}
+check("nessun pulsante a colori pieni nelle pagine di lavoro (solo .btn-primario per l'azione principale)", not pieni, str(pieni))
+OMBRA = re.compile(r'class="[^"]*(?<![\w:-])shadow(?![\w-])[^"]*"')
+ombre = [str(f.relative_to(radice_t)) for f in radice_t.rglob("*.html")
+         if f.parent.name != "display" and OMBRA.search(f.read_text(encoding="utf-8"))]
+check("schede piatte: bordo sottile al posto dell'ombra (l'ombra resta solo alle finestre modali)", not ombre, str(ombre))
+
 # --- il computer server è riconosciuto solo da 127.0.0.1 ---
 st, _, home = req("/", base=BASE)
 check("127.0.0.1: barra completa e Admin raggiungibile",
