@@ -32,6 +32,8 @@ else:
         res = subprocess.run([node, str(CLI), "-c", str(STILE / "tailwind.config.js"), "-i", str(STILE / "tailwind.in.css"),
                               "-o", str(uscita), "--minify"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         nuovo = uscita.read_bytes() if uscita.exists() else b""
+    # Senza badare agli a capo: con core.autocrlf git li trasforma in \r\n nelle copie scaricate.
     check("stile compilato aggiornato rispetto ai template (altrimenti: packaging\\stile\\compila_stile.bat)",
-          res.returncode == 0 and nuovo and nuovo == COMPILATO.read_bytes(), res.stderr.strip()[-300:])
+          res.returncode == 0 and nuovo and nuovo.replace(b"\r\n", b"\n") == COMPILATO.read_bytes().replace(b"\r\n", b"\n"),
+          res.stderr.strip()[-300:])
 finish()

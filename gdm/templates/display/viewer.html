@@ -64,7 +64,7 @@
     .titolo-vista { color: var(--c-titolo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
     /* Loghi: quello della gara (.logo-ente) può essere largo; sul tema scuro sta su un riquadro bianco,
        perché i loghi degli enti sono quasi sempre pensati per lo sfondo chiaro. */
-    .logo-testata { height: 2.75rem; width: auto; max-width: 12rem; object-fit: contain; }
+    .logo-testata { height: 2.75rem; width: auto; max-width: min(12rem, 22vw); object-fit: contain; }
     .logo-grande { width: auto; max-width: min(28rem, 70vw); object-fit: contain; }
     body:not([data-theme="light"]) .logo-ente { background: #fff; padding: .3rem .5rem; border-radius: .375rem; }
     /* Vista di prova: dati dello schermo in riquadri leggibili da lontano. */
@@ -141,7 +141,7 @@
   </div>
   <div class="flex items-baseline gap-3 shrink-0">
     <span class="etichetta hidden sm:inline">Tempo rimanente</span>
-    <span id="hdr-timer" class="orologio text-5xl"></span>
+    <span id="hdr-timer" class="orologio text-4xl sm:text-5xl"></span>
   </div>
 </header>
 
@@ -205,7 +205,7 @@ function updateHeader() {
   const rem = Math.max(0, state.remaining_seconds);
   const urgent = rem < 300 && state.status === 'running';
   document.getElementById('hdr-timer').textContent = fmtTime(rem);
-  document.getElementById('hdr-timer').className = 'orologio text-5xl' + (urgent ? ' urgente' : '');
+  document.getElementById('hdr-timer').className = 'orologio text-4xl sm:text-5xl' + (urgent ? ' urgente' : '');
 }
 
 function render() {
