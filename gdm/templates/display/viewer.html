@@ -22,7 +22,7 @@
       --c-testata: #111c33; --c-testata-bordo: #1e293b; --c-accento-linea: #2563eb;
       --c-titolo: #94a3b8; --c-etichetta: #94a3b8; --c-orologio: #ffffff; --c-urgente: #f87171;
       --c-riga: rgba(255,255,255,.035);
-      --c-barra: #3b82f6; --c-barra-ospite: #f97316; --c-barra-valore: #f59e0b; --c-valore: #fcd34d;
+      --c-barra: #3b82f6; --c-barra-ospite: #64748b; --c-ospite: #94a3b8; --c-barra-valore: #f59e0b; --c-valore: #fcd34d;
       --c-accento: #60a5fa; --c-oro: #fbbf24; --c-argento: #cbd5e1; --c-bronzo: #cd7f32;
       --c-qualifica: #ef4444;
     }
@@ -33,7 +33,7 @@
       --c-testata: #ffffff; --c-testata-bordo: #cbd5e1; --c-accento-linea: #1e3a8a;
       --c-titolo: #475569; --c-etichetta: #64748b; --c-orologio: #0f172a; --c-urgente: #b91c1c;
       --c-riga: rgba(15,23,42,.04);
-      --c-barra: #1d4ed8; --c-barra-ospite: #ea580c; --c-barra-valore: #d97706; --c-valore: #92400e;
+      --c-barra: #1d4ed8; --c-barra-ospite: #94a3b8; --c-ospite: #64748b; --c-barra-valore: #d97706; --c-valore: #92400e;
       --c-accento: #1e3a8a; --c-oro: #a16207; --c-argento: #64748b; --c-bronzo: #9a3412;
       --c-qualifica: #dc2626;
     }
@@ -57,6 +57,10 @@
     @keyframes pulsa { 50% { opacity: .35; } }
     .stato-running::before { animation: pulsa 2s ease-in-out infinite; }
     /* Titolo di ogni vista: maiuscoletto spaziato, uguale ovunque. */
+    /* Squadre ospiti: grigie, riconoscibili ma senza attirare l'attenzione. */
+    .ospite { color: var(--c-ospite); }
+    .tag-ospite { color: var(--c-ospite); font-size: .6em; font-weight: 600; letter-spacing: .08em;
+                  text-transform: uppercase; margin-left: .4em; }
     .titolo-vista { color: var(--c-titolo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
     .bar-fill { transition: width 0.8s ease; }
     @keyframes fadeSlideIn {
@@ -95,8 +99,6 @@
     body[data-theme="light"] .text-yellow-200 { color: #854d0e !important; }
     body[data-theme="light"] .text-yellow-300 { color: #a16207 !important; }
     body[data-theme="light"] .text-yellow-400 { color: #854d0e !important; }
-    body[data-theme="light"] .text-orange-300 { color: #c2410c !important; }
-    body[data-theme="light"] .text-orange-400 { color: #c2410c !important; }
     body[data-theme="light"] table { border-collapse: collapse; }
     body[data-theme="light"] td, body[data-theme="light"] th { border: 1px solid #cbd5e1; }
   </style>
@@ -105,20 +107,20 @@
 
 <!-- Testata fissa -->
 <header class="testata flex items-center justify-between gap-6 px-6 py-2.5 shrink-0">
-  <div class="flex items-center gap-4 min-w-0">
+  <div class="flex items-center gap-4 min-w-0 flex-1">
     <img src="/static/favicon.svg" alt="" class="w-11 h-11 shrink-0">
-    <div class="min-w-0">
+    <div class="min-w-0 flex-1">
       <div class="font-bold text-2xl leading-tight truncate" id="hdr-name">{{ comp.name }}</div>
-      <div class="flex items-center gap-4 text-sm" style="color:var(--c-sub)">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm" style="color:var(--c-sub)">
         <span id="hdr-date" class="whitespace-nowrap">{{ comp.date }}</span>
         <span id="hdr-status" class="stato"></span>
-        <span id="hdr-interno" class="hidden text-xs px-2 py-0.5 rounded font-semibold whitespace-nowrap"
+        <span id="hdr-interno" class="hidden text-xs px-2 py-0.5 rounded font-semibold"
               style="background:#f59e0b;color:#111827">Schermo interno · oscuramento ignorato</span>
       </div>
     </div>
   </div>
   <div class="flex items-baseline gap-3 shrink-0">
-    <span class="etichetta">Tempo rimanente</span>
+    <span class="etichetta hidden sm:inline">Tempo rimanente</span>
     <span id="hdr-timer" class="orologio text-5xl"></span>
   </div>
 </header>
@@ -243,7 +245,7 @@ function rigaBarra({ label, sublabel, rank, barColor, pct, value, valueColor, ze
   return `
     <div style="${rowStyle};border-radius:0.25rem;${zebra ? 'background:var(--c-riga)' : ''}">
       <span style="width:${s.rankW};flex-shrink:0;text-align:right;font-size:${s.rankFs};font-weight:700;color:var(--c-rank)">${rank}</span>
-      <div style="width:${s.nameW};flex-shrink:0;line-height:1.2">
+      <div style="width:${s.nameW};flex-shrink:0;line-height:1.2;overflow-wrap:anywhere">
         <span style="font-weight:600;font-size:${s.nameFs}" class="${label.color}">${label.text}</span>
         <span style="color:var(--c-sub);font-size:${s.subFs};margin-left:0.25rem">${sublabel}</span>
       </div>
@@ -292,9 +294,9 @@ function schermataPrimaDellInizio() {
     elenco += `<div style="${zebra}break-inside:avoid;display:flex;align-items:baseline;gap:0.6em;
                           padding:${fs * 0.3}px 0.6em;border-radius:0.25rem;font-size:${s.nameFs}">
       <span style="color:var(--c-sub);font-weight:600;min-width:1.6em;text-align:right">${String(t.number).padStart(2, '0')}</span>
-      <span class="${t.is_guest ? 'text-orange-300' : 'text-slate-200'}" style="font-weight:600">${t.name}</span>
+      <span class="${t.is_guest ? 'ospite' : 'text-slate-200'}" style="font-weight:600">${t.name}</span>
       <span style="color:var(--c-sub);font-size:0.8em">${t.city || ''}</span>
-      ${t.is_guest ? '<span class="etichetta" style="color:var(--c-barra-ospite);font-size:0.6em">Ospite</span>' : ''}
+      ${t.is_guest ? '<span class="tag-ospite">Ospite</span>' : ''}
     </div>`;
   });
   return `<div class="h-full overflow-y-auto px-8 py-6 flex flex-col items-center">
@@ -338,9 +340,9 @@ function renderRanking() {
     const isGuest = t.is_guest;
     const pct = Math.max(2, (t.total / maxScore) * 100);
     const barColor = isGuest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
-    const guestTag = isGuest ? ' <span style="font-size:0.65rem;color:#fb923c">ospite</span>' : '';
+    const guestTag = isGuest ? '<span class="tag-ospite">Ospite</span>' : '';
     html += rigaBarra({
-      label: { text: t.name + guestTag, color: isGuest ? 'text-orange-300' : 'text-slate-200' },
+      label: { text: t.name + guestTag, color: isGuest ? 'ospite' : 'text-slate-200' },
       sublabel: t.city,
       rank: isGuest ? '—' : i + 1,
       barColor, pct,
@@ -366,7 +368,7 @@ function renderTeamList() {
     const pct = Math.max(2, (t.total / maxScore) * 100);
     const barColor = t.is_guest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
     html += rigaBarra({
-      label: { text: t.name, color: t.is_guest ? 'text-orange-300' : 'text-slate-200' },
+      label: { text: t.name + (t.is_guest ? '<span class="tag-ospite">Ospite</span>' : ''), color: t.is_guest ? 'ospite' : 'text-slate-200' },
       sublabel: t.city,
       rank: String(t.number).padStart(2, '0'),
       barColor, pct,
@@ -438,7 +440,7 @@ function renderCompStatus() {
   teams.forEach((t, ri) => {
     const tone = ri % 2;
     const rowBg = tone === 0 ? 'bg-slate-800' : 'bg-slate-700';
-    const teamColor = t.is_guest ? 'text-orange-300' : 'text-slate-200';
+    const teamColor = t.is_guest ? 'ospite' : 'text-slate-200';
     // Linea rossa sotto l'ultima qualificata, come nella classifica.
     const linea = !t.is_guest && nq > 0 && ri === nq - 1 && ri < teams.length - 1
       ? 'style="border-bottom:3px solid var(--c-qualifica)"' : '';
@@ -526,7 +528,7 @@ function renderMatrix() {
     const tone = ri % 2;
     const rowBg = tone === 0 ? 'bg-slate-800' : 'bg-slate-700';
     html += `<tr class="${rowBg}">
-      <td class="pr-3 font-bold whitespace-nowrap sticky left-0 ${rowBg} ${t.is_guest ? 'text-orange-300' : 'text-slate-200'}"
+      <td class="pr-3 font-bold whitespace-nowrap sticky left-0 ${rowBg} ${t.is_guest ? 'ospite' : 'text-slate-200'}"
           style="font-size:${s.rankFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">${String(t.number).padStart(2,'0')}</td>`;
     probs.forEach(p => {
       const solved = t.problem_solved[p.id];
@@ -607,9 +609,9 @@ function renderFinalRanking() {
     html += `<div class="border-t border-slate-600 my-4"></div>`;
     guests.forEach(t => {
       html += `<div class="flex items-center gap-4 bg-slate-800 rounded-xl px-6 py-3 opacity-60">
-        <span class="text-2xl font-bold text-orange-400 w-12 text-right">—</span>
+        <span class="text-2xl font-bold ospite w-12 text-right">—</span>
         <div class="flex-1">
-          <div class="font-semibold text-orange-300">${t.name} <span class="etichetta ml-1" style="color:var(--c-barra-ospite)">Ospite</span></div>
+          <div class="font-semibold ospite">${t.name} <span class="tag-ospite">Ospite</span></div>
           <div class="text-slate-400 text-sm">${t.city}</div>
         </div>
         <span class="text-xl font-bold text-slate-400">${Math.round(t.total)}</span>

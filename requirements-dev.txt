@@ -1,0 +1,3 @@
+# Solo per i test della suite completa (non servono per usare il programma né per l'installer).
+# Dopo l'installazione: py -m playwright install chromium
+playwright==1.65.2

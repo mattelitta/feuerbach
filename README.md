@@ -238,13 +238,14 @@ gare-di-mate/
 │   └── static/          # Tailwind, Alpine.js e carattere Inter in locale (funzionamento offline), stile, modalità scura, favicon
 ├── launcher.py          # Finestra di avvio (eseguibile Windows)
 ├── tests/               # Test automatici (run.py: suite rapida e completa) e i loro script:
-│                        #   setup_test.py (gara di prova), test_data.py, test_live.py
+│                        #   setup_test.py (gara di prova), test_data.py, test_live.py, test_layout.py
 ├── packaging/           # Configurazione PyInstaller e Inno Setup, icona
 ├── dati/                # (da sorgente, esclusa da git) database, backup, certificato
 ├── VERSION              # Numero di versione usato dall'installer
 ├── build_installer.bat  # Crea l'installer Windows
 ├── avvia.bat, avvia.sh  # Avvio da sorgente (Windows, Linux/macOS)
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt # Playwright, solo per il controllo dell'impaginazione nei test
 ```
 
 ## Test
@@ -258,7 +259,7 @@ python tests/run.py
 
 # Suite completa (qualche minuto): prima di compilare una versione definitiva.
 # Aggiunge i test di sicurezza in rete, crash veri con riavvio, la modalità --migra
-# dell'installer e una gara di 2 minuti.
+# dell'installer, una gara di 2 minuti e il controllo dell'impaginazione in un browser.
 python tests/run.py --completa
 
 # Dettaglio di ogni controllo
@@ -270,6 +271,18 @@ python tests/run.py -k crash
 
 Per simulare un dispositivo in rete serve un secondo indirizzo IPv4 del computer (per esempio
 una VPN come ZeroTier); se manca, quei controlli vengono segnalati come saltati.
+
+Il controllo dell'impaginazione (`tests/test_layout.py`, circa 2 minuti) apre tutte le pagine, le viste
+dei display e le finestre di dialogo in un browser a 375, 768 e 1280 px di larghezza e segnala testi
+sovrapposti, testi che escono dal loro riquadro e pagine che scorrono di lato. Usa Playwright con
+Chromium, da installare una volta sola (servono solo per i test, non all'installer):
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+```
+
+Se mancano, il gruppo viene segnalato come saltato.
 
 ## Script di utilità
 

@@ -1,7 +1,7 @@
 """Esegue i test su una copia temporanea del progetto (il gare.db vero non viene toccato).
 
     py tests/run.py              suite rapida (uso quotidiano, meno di un minuto)
-    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti)
+    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti, impaginazione)
     py tests/run.py -v           mostra il dettaglio di ogni controllo
     py tests/run.py -k crash     solo i gruppi il cui nome o file contiene "crash" (anche tra i lenti)
 
@@ -45,6 +45,7 @@ TESTS = [
     ("Crash con due gare", "tests/test_crash_due.py", False, False),
     ("Modalità --migra (installer)", "tests/test_migra.py", False, False),
     ("Gara completa di 2 minuti", "tests/test_live.py", True, False),
+    ("Impaginazione (browser)", "tests/test_layout.py", True, False),  # Playwright: requirements-dev.txt
 ]
 
 

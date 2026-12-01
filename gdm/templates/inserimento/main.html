@@ -255,7 +255,7 @@
       {% for team in teams %}
       <div class="flex gap-1">
         <span class="tabular-nums text-gray-400 w-6">{{ "%02d"|format(team.number) }}</span>
-        <span>{{ team.name }}{% if team.is_guest %} <span class="text-orange-400 text-xs">ospite</span>{% endif %}</span>
+        <span>{{ team.name }}{% if team.is_guest %}<span class="text-xs font-semibold uppercase tracking-wide text-gray-500 ml-1">ospite</span>{% endif %}</span>
       </div>
       {% endfor %}
     </div>

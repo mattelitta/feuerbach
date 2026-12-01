@@ -141,7 +141,7 @@
         <span>
           <span class="tabular-nums text-xs text-gray-400 mr-1">{{ "%02d"|format(team.number) }}</span>
           <strong>{{ team.name }}</strong>{% if team.city %} ({{ team.city }}){% endif %}
-          {% if team.is_guest %}<span class="text-xs text-orange-500 ml-1">ospite</span>{% endif %}
+          {% if team.is_guest %}<span class="text-xs font-semibold uppercase tracking-wide text-gray-500 ml-1">ospite</span>{% endif %}
         </span>
         <div class="flex gap-2">
           <a href="#" onclick="openEditTeam({{ team.id }}, {{ team.number }}, '{{ team.name|replace("'","\\'")|e }}', '{{ team.city|replace("'","\\'")|e }}', {{ team.is_guest|lower }}); return false;"
@@ -156,14 +156,14 @@
       <p class="text-gray-400 text-sm">Nessuna squadra.</p>
       {% endfor %}
     </div>
-    <form method="post" action="/admin/gara/{{ comp.id }}/squadre/aggiungi" class="grid grid-cols-6 gap-2 text-sm items-center">
+    <form method="post" action="/admin/gara/{{ comp.id }}/squadre/aggiungi" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-sm items-center">
       {# Numero precompilato con il successivo libero (modificabile). #}
       <input name="number" type="number" min="1" placeholder="N°" class="border rounded px-2 py-1.5" required
              value="{{ (comp.teams|map(attribute='number')|max or 0) + 1 }}">
       <input id="nuova-squadra-nome" name="name" placeholder="Nome" class="border rounded px-2 py-1.5 col-span-2" required>
       <input name="city" placeholder="Città (facoltativa)" class="border rounded px-2 py-1.5 col-span-2">
       <button type="submit" class="btn btn-primario btn-sm">Aggiungi</button>
-      <label class="col-span-6 flex items-center gap-1 text-xs text-gray-600">
+      <label class="col-span-3 sm:col-span-6 flex items-center gap-1 text-xs text-gray-600">
         <input name="is_guest" type="checkbox" value="true"> Ospite
       </label>
     </form>
@@ -193,19 +193,19 @@
       <p class="text-gray-400 text-sm">Nessun problema.</p>
       {% endfor %}
     </div>
-    <form method="post" action="/admin/gara/{{ comp.id }}/problemi/aggiungi" class="grid grid-cols-6 gap-2 text-sm">
+    <form method="post" action="/admin/gara/{{ comp.id }}/problemi/aggiungi" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-sm">
       <input name="number" type="number" min="1" placeholder="N°" class="border rounded px-2 py-1.5" required
              value="{{ (comp.problems|map(attribute='number')|max or 0) + 1 }}">
-      <input id="nuovo-problema-nome" name="name" placeholder="Nome" class="border rounded px-2 py-1.5 col-span-3" required>
+      <input id="nuovo-problema-nome" name="name" placeholder="Nome" class="border rounded px-2 py-1.5 col-span-2 sm:col-span-3" required>
       <input name="answer" placeholder="Risposta" maxlength="4" class="border rounded px-2 py-1.5 tabular-nums" required>
-      <button type="submit" class="btn btn-primario btn-sm">Aggiungi</button>
+      <button type="submit" class="btn btn-primario btn-sm col-span-2 sm:col-span-1">Aggiungi</button>
     </form>
   </div>
 </div>
 
 <!-- Finestra modifica squadra -->
-<div id="modal-team" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-  <div class="bg-white rounded-lg shadow-xl p-6 w-96">
+<div id="modal-team" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
     <h3 class="font-semibold mb-4">Modifica squadra</h3>
     <form id="form-edit-team" method="post" class="space-y-3">
       <input id="et-number" name="number" type="number" placeholder="N°" class="w-full border rounded px-3 py-2" required>
@@ -222,8 +222,8 @@
 </div>
 
 <!-- Finestra modifica problema -->
-<div id="modal-prob" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-  <div class="bg-white rounded-lg shadow-xl p-6 w-96">
+<div id="modal-prob" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
     <h3 class="font-semibold mb-4">Modifica problema</h3>
     <form id="form-edit-prob" method="post" class="space-y-3">
       <input id="ep-number" name="number" type="number" placeholder="N°" class="w-full border rounded px-3 py-2" required>

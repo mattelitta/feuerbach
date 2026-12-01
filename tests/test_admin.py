@@ -3,7 +3,7 @@ gara non ancora iniziata vista dagli inseritori, host riconosciuto anche dal suo
 import json
 import re
 
-from _util import BASE, PORT, check, db, finish, lan_ip, req
+from _util import APP, BASE, PORT, check, db, finish, lan_ip, req
 
 # --- creazione e gestione di squadre e problemi ---
 st, h, _ = req("/admin/crea", {"name": "Prova layout", "date": "2026-12-01", "threshold_minute": "60", "blackout_minute": "80"})
@@ -126,6 +126,22 @@ check("soglia di qualificazione: linea verticale sottile poco prima della fine d
       "const fQ = inGara[nq - 1].total / maxScore, fN = inGara[nq].total / maxScore;" in classifica_js
       and "- min(0.5rem," in classifica_js and "width:2px" in classifica_js
       and "nq < inGara.length" in classifica_js and "separator" not in viewer)
+check("display: ospiti in grigio (niente arancione) e testata senza sovrapposizioni (riga dei dettagli che va a capo)",
+      "orange" not in viewer and ".ospite { color: var(--c-ospite); }" in viewer
+      and 'class="flex flex-wrap items-center gap-x-4' in viewer and "overflow-wrap:anywhere" in viewer)
+lavoro = "".join((APP / "gdm" / "templates" / f).read_text(encoding="utf-8")
+                 for f in ("admin/gara.html", "admin/modifica.html", "inserimento/main.html"))
+check("pagine di lavoro: scritta 'ospite' in grigio come nei display (niente arancione)",
+      lavoro.count('text-gray-500 ml-1">ospite</span>') == 3 and 'orange-500 ml-1">ospite' not in lavoro
+      and 'orange-400 text-xs">ospite' not in lavoro)
+T = APP / "gdm" / "templates"
+modifica = (T / "admin" / "modifica.html").read_text(encoding="utf-8")
+consegne = (T / "inserimento" / "consegne.html").read_text(encoding="utf-8")
+check("telefono: moduli 'aggiungi' su più righe, finestre e menu che restano dentro lo schermo",
+      modifica.count("grid grid-cols-3 sm:grid-cols-6") == 2 and "w-96" not in modifica
+      and consegne.count("text-sm max-w-full") == 2
+      and "w-[calc(100%_-_2rem)]" in (T / "base.html").read_text(encoding="utf-8")
+      and "w-[calc(100%_-_2rem)]" in (T / "admin" / "gara.html").read_text(encoding="utf-8"))
 st, _, api = req(f"/display/api/1/schermo/{disp}/stato")
 check("l'API del display dice se lo schermo è interno", st == 200 and '"internal":false' in api.replace(" ", ""))
 check("display: titoli delle viste uniformi e podio oro/argento/bronzo nella classifica finale",

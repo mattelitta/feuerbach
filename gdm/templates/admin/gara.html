@@ -38,7 +38,7 @@
             class="btn btn-primario">Prepara l'avvio…</button>
     <span class="text-xs text-gray-500">Apre il riepilogo: la gara parte solo con "Avvia ora"</span>
     {% set ospiti = comp.teams|selectattr('is_guest')|list|length %}
-    <dialog id="dialogo-avvio" class="rounded-2xl shadow-2xl p-0 w-full max-w-lg backdrop:bg-black/50">
+    <dialog id="dialogo-avvio" class="rounded-2xl shadow-2xl p-0 w-[calc(100%_-_2rem)] max-w-lg backdrop:bg-black/50">
       <form method="post" action="/admin/gara/{{ comp.id }}/avvia" class="p-6">
         <h3 class="text-xl font-bold mb-1">Avvio della gara</h3>
         <p class="text-gray-500 mb-4">{{ comp.name }}{% if comp.date %} — {{ comp.date }}{% endif %}</p>
@@ -388,7 +388,7 @@
       <div class="text-sm py-1 border-b last:border-0">
         <span class="tabular-nums text-xs text-gray-400 mr-1">{{ "%02d"|format(team.number) }}</span>
         <strong>{{ team.name }}</strong>{% if team.city %} ({{ team.city }}){% endif %}
-        {% if team.is_guest %}<span class="text-xs text-orange-500 ml-1">ospite</span>{% endif %}
+        {% if team.is_guest %}<span class="text-xs font-semibold uppercase tracking-wide text-gray-500 ml-1">ospite</span>{% endif %}
       </div>
       {% else %}
       <p class="text-gray-400 text-sm">Nessuna squadra. <a href="/admin/gara/{{ comp.id }}/modifica#squadre" class="link">Aggiungile in "Modifica parametri"</a>.</p>
