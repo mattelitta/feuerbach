@@ -113,6 +113,23 @@ disp = db("SELECT id FROM displays WHERE competition_id=1 ORDER BY id DESC")[0][
 viewer = req(f"/display/1/schermo/{disp}")[2]
 check("schermo del display: nessuna modalità scura delle pagine di lavoro",
       viewer and "scuro.css" not in viewer and "gdm-tema" not in viewer)
+check("display: aspetto ufficiale (testata con logo, stato e tempo rimanente, carattere Inter a cifre tabulari)",
+      'class="testata ' in viewer and '<img src="/static/favicon.svg"' in viewer and ">Tempo rimanente<" in viewer
+      and "/static/fonts/inter-latin-var.woff2" in viewer and "tabular-nums" in viewer
+      and "font-family:monospace" not in viewer and viewer.count("font-mono") == 1)  # solo l'indirizzo nella vista di prova
+classifica_js = viewer.split("function renderRanking()")[1][:250]
+check("classifica prima dell'inizio (solo schermi non interni): avviso ed elenco delle squadre su più colonne",
+      "if (state.status === 'created' && !state.internal) return schermataPrimaDellInizio();" in classifica_js
+      and "La gara non è ancora iniziata" in viewer and "column-count:${col}" in viewer)
+classifica_js = viewer.split("function renderRanking()")[1].split("// --- TEAM LIST")[0]
+check("soglia di qualificazione: linea verticale sottile poco prima della fine della barra dell'ultima qualificata",
+      "const fQ = inGara[nq - 1].total / maxScore, fN = inGara[nq].total / maxScore;" in classifica_js
+      and "- min(0.5rem," in classifica_js and "width:2px" in classifica_js
+      and "nq < inGara.length" in classifica_js and "separator" not in viewer)
+st, _, api = req(f"/display/api/1/schermo/{disp}/stato")
+check("l'API del display dice se lo schermo è interno", st == 200 and '"internal":false' in api.replace(" ", ""))
+check("display: titoli delle viste uniformi e podio oro/argento/bronzo nella classifica finale",
+      viewer.count("titolo-vista") >= 5 and "var(--c-oro)" in viewer and "var(--c-bronzo)" in viewer)
 # --- vista "Matrice" ---
 check("regia: tasto della vista Matrice", re.search(r'value="matrix"[^>]*>\s*Matrice\s*<', req("/regia/1")[2]) is not None)
 req(f"/regia/1/display/{disp}/vista", {"view": "matrix"})

@@ -9,17 +9,55 @@
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <script src="/static/vendor/tailwind.js"></script>
   <style>
+    /* Carattere Inter (incluso nel programma) con cifre a larghezza fissa: tempi e punteggi allineati
+       e fermi quando cambiano. Le pagine di lavoro lo prendono da tema.css, che qui non si carica. */
+    @font-face {
+      font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+      src: url("/static/fonts/inter-latin-var.woff2") format("woff2");
+    }
     :root {
       --c-bg: #0f172a; --c-fg: #f1f5f9;
-      --c-rank: #cbd5e1; --c-sub: #64748b; --c-bar-track: #334155;
+      --c-rank: #cbd5e1; --c-sub: #94a3b8; --c-bar-track: #1e293b;
       --c-jolly: #facc15;
+      --c-testata: #111c33; --c-testata-bordo: #1e293b; --c-accento-linea: #2563eb;
+      --c-titolo: #94a3b8; --c-etichetta: #94a3b8; --c-orologio: #ffffff; --c-urgente: #f87171;
+      --c-riga: rgba(255,255,255,.035);
+      --c-barra: #3b82f6; --c-barra-ospite: #f97316; --c-barra-valore: #f59e0b; --c-valore: #fcd34d;
+      --c-accento: #60a5fa; --c-oro: #fbbf24; --c-argento: #cbd5e1; --c-bronzo: #cd7f32;
+      --c-qualifica: #ef4444;
     }
     body[data-theme="light"] {
       --c-bg: #f8fafc; --c-fg: #1e293b;
-      --c-rank: #475569; --c-sub: #94a3b8; --c-bar-track: #e2e8f0;
+      --c-rank: #334155; --c-sub: #64748b; --c-bar-track: #e2e8f0;
       --c-jolly: #eab308;
+      --c-testata: #ffffff; --c-testata-bordo: #cbd5e1; --c-accento-linea: #1e3a8a;
+      --c-titolo: #475569; --c-etichetta: #64748b; --c-orologio: #0f172a; --c-urgente: #b91c1c;
+      --c-riga: rgba(15,23,42,.04);
+      --c-barra: #1d4ed8; --c-barra-ospite: #ea580c; --c-barra-valore: #d97706; --c-valore: #92400e;
+      --c-accento: #1e3a8a; --c-oro: #a16207; --c-argento: #64748b; --c-bronzo: #9a3412;
+      --c-qualifica: #dc2626;
     }
-    body { background: var(--c-bg); color: var(--c-fg); font-family: sans-serif; }
+    body {
+      background: var(--c-bg); color: var(--c-fg);
+      font-family: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    }
+    /* Testata: logo, nome della gara, data e stato; a destra il tempo rimanente. Sotto, una linea d'accento. */
+    .testata {
+      background: var(--c-testata); border-bottom: 1px solid var(--c-testata-bordo);
+      box-shadow: inset 0 -3px 0 var(--c-accento-linea);
+    }
+    .etichetta { color: var(--c-etichetta); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .orologio { color: var(--c-orologio); font-weight: 700; letter-spacing: -.01em; }
+    .orologio.urgente { color: var(--c-urgente); }
+    .stato { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+    .stato::before { content: ""; width: .55rem; height: .55rem; border-radius: 9999px; background: currentColor; }
+    .stato-running { color: #22c55e; } .stato-paused { color: #f59e0b; }
+    .stato-ended, .stato-created { color: var(--c-sub); }
+    @keyframes pulsa { 50% { opacity: .35; } }
+    .stato-running::before { animation: pulsa 2s ease-in-out infinite; }
+    /* Titolo di ogni vista: maiuscoletto spaziato, uguale ovunque. */
+    .titolo-vista { color: var(--c-titolo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
     .bar-fill { transition: width 0.8s ease; }
     @keyframes fadeSlideIn {
       from { opacity: 0; transform: translateY(-12px); }
@@ -32,7 +70,6 @@
       box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 5px var(--c-jolly), inset 0 0 0 6px rgba(0,0,0,.45);
     }
     /* Tema chiaro */
-    body[data-theme="light"] header { background: #f1f5f9 !important; border-color: #cbd5e1 !important; }
     body[data-theme="light"] .bg-slate-900 { background: #ffffff !important; }
     body[data-theme="light"] .bg-slate-800 { background: #f8fafc !important; }
     body[data-theme="light"] .bg-slate-700 { background: #f1f5f9 !important; }
@@ -66,21 +103,29 @@
 </head>
 <body class="h-screen flex flex-col">
 
-<!-- Header fisso -->
-<header class="flex items-center justify-between px-6 py-2 bg-slate-800 border-b border-slate-700 shrink-0">
-  <div class="flex items-center gap-4">
-    <span class="font-bold text-xl" id="hdr-name">{{ comp.name }}</span>
-    <span class="text-slate-400 text-sm" id="hdr-date">{{ comp.date }}</span>
-    <span id="hdr-status" class="text-xs px-2 py-0.5 rounded bg-slate-700 text-slate-300"></span>
-    <span id="hdr-interno" class="hidden text-xs px-2 py-0.5 rounded font-semibold"
-          style="background:#f59e0b;color:#111827">Schermo interno · oscuramento ignorato</span>
+<!-- Testata fissa -->
+<header class="testata flex items-center justify-between gap-6 px-6 py-2.5 shrink-0">
+  <div class="flex items-center gap-4 min-w-0">
+    <img src="/static/favicon.svg" alt="" class="w-11 h-11 shrink-0">
+    <div class="min-w-0">
+      <div class="font-bold text-2xl leading-tight truncate" id="hdr-name">{{ comp.name }}</div>
+      <div class="flex items-center gap-4 text-sm" style="color:var(--c-sub)">
+        <span id="hdr-date" class="whitespace-nowrap">{{ comp.date }}</span>
+        <span id="hdr-status" class="stato"></span>
+        <span id="hdr-interno" class="hidden text-xs px-2 py-0.5 rounded font-semibold whitespace-nowrap"
+              style="background:#f59e0b;color:#111827">Schermo interno · oscuramento ignorato</span>
+      </div>
+    </div>
   </div>
-  <span id="hdr-timer" class="font-mono text-4xl font-bold text-white tabular-nums"></span>
+  <div class="flex items-baseline gap-3 shrink-0">
+    <span class="etichetta">Tempo rimanente</span>
+    <span id="hdr-timer" class="orologio text-5xl"></span>
+  </div>
 </header>
 
 <!-- Contenuto principale -->
 <main class="flex-1 min-h-0 overflow-hidden" id="main-content">
-  <div class="flex items-center justify-center h-full text-slate-500">Caricamento...</div>
+  <div class="flex items-center justify-center h-full text-slate-500">Caricamento…</div>
 </main>
 
 <script>
@@ -124,14 +169,15 @@ async function fetchState() {
 function updateHeader() {
   document.getElementById('hdr-name').textContent = state.comp_name;
   document.getElementById('hdr-date').textContent = state.comp_date;
-  document.getElementById('hdr-status').textContent = statusLabel(state.status);
+  const st = document.getElementById('hdr-status');
+  st.textContent = statusLabel(state.status);
+  st.className = "stato whitespace-nowrap stato-" + state.status;
   // Sugli schermi interni, durante l'oscuramento, un avviso ricorda che i punteggi qui restano visibili.
   document.getElementById('hdr-interno').classList.toggle('hidden', !state.blackout_ignored);
   const rem = Math.max(0, state.remaining_seconds);
   const urgent = rem < 300 && state.status === 'running';
   document.getElementById('hdr-timer').textContent = fmtTime(rem);
-  document.getElementById('hdr-timer').className =
-    'font-mono text-4xl font-bold tabular-nums ' + (urgent ? 'text-red-400' : 'text-white');
+  document.getElementById('hdr-timer').className = 'orologio text-5xl' + (urgent ? ' urgente' : '');
 }
 
 function render() {
@@ -161,8 +207,10 @@ function renderInPlace() {
 
 // --- TEST ---
 function renderTest() {
-  return `<div class="flex flex-col items-center justify-center h-full gap-6">
-    <div class="text-6xl font-bold text-slate-300">{{ titolo }}</div>
+  return `<div class="flex flex-col items-center justify-center h-full gap-5">
+    <img src="/static/favicon.svg" alt="" style="width:6rem;height:6rem">
+    <div class="text-6xl font-bold text-slate-200">{{ titolo }}</div>
+    <div class="etichetta" style="font-size:1rem">Schermo di prova</div>
     <div class="font-mono text-2xl text-slate-500">${location.hostname}</div>
   </div>`;
 }
@@ -184,29 +232,24 @@ function rigaTitolo(text) {
   const s = sc();
   return `<div style="display:flex;align-items:center;gap:${s.gap};padding-bottom:${s.gap}">
     <span style="width:${s.rankW};flex-shrink:0"></span>
-    <span style="font-size:${s.titleFs};font-weight:bold" class="text-slate-200">${text}</span>
+    <span style="font-size:${s.titleFs}" class="titolo-vista">${text}</span>
   </div>`;
 }
 
 // --- Helper: riga compatta con punteggio a sinistra e barra a destra ---
-function rigaBarra({ label, sublabel, rank, barColor, pct, value, valueColor, separator }) {
+function rigaBarra({ label, sublabel, rank, barColor, pct, value, valueColor, zebra }) {
   const s = sc();
   const rowStyle = `display:flex;align-items:center;gap:${s.gap}`;
   return `
-    ${separator ? `
-      <div style="${rowStyle};margin:0.25rem 0">
-        <div style="width:${s.rankW};flex-shrink:0"></div>
-        <div style="flex:1;border-top:4px solid #ef4444;opacity:0.8"></div>
-      </div>` : ''}
-    <div style="${rowStyle}">
-      <span style="width:${s.rankW};flex-shrink:0;text-align:right;font-family:monospace;font-size:${s.rankFs};font-weight:bold;color:var(--c-rank)">${rank}</span>
+    <div style="${rowStyle};border-radius:0.25rem;${zebra ? 'background:var(--c-riga)' : ''}">
+      <span style="width:${s.rankW};flex-shrink:0;text-align:right;font-size:${s.rankFs};font-weight:700;color:var(--c-rank)">${rank}</span>
       <div style="width:${s.nameW};flex-shrink:0;line-height:1.2">
         <span style="font-weight:600;font-size:${s.nameFs}" class="${label.color}">${label.text}</span>
         <span style="color:var(--c-sub);font-size:${s.subFs};margin-left:0.25rem">${sublabel}</span>
       </div>
-      <span style="width:${s.scoreW};flex-shrink:0;text-align:right;font-family:monospace;font-weight:bold;font-size:${s.rankFs}" class="${valueColor}">${value}</span>
+      <span style="width:${s.scoreW};flex-shrink:0;text-align:right;font-weight:700;font-size:${s.rankFs};${valueColor}">${value}</span>
       <div style="flex:1;border-radius:0.25rem;overflow:hidden;background:var(--c-bar-track);height:${s.barH}">
-        <div class="${barColor} bar-fill" style="width:${pct}%;height:100%;border-radius:0.25rem"></div>
+        <div class="bar-fill" style="background:${barColor};width:${pct}%;height:100%;border-radius:0.25rem"></div>
       </div>
     </div>`;
 }
@@ -215,12 +258,53 @@ function rigaBarra({ label, sublabel, rank, barColor, pct, value, valueColor, se
 function schermataOscurata() {
   const finita = state.status === 'ended';
   return `<div class="flex items-center justify-center h-full">
-    <div class="text-center">
-      <div class="text-6xl text-slate-300 font-bold mb-5">${finita ? 'Gara terminata' : 'Classifica oscurata'}</div>
+    <div class="text-center flex flex-col items-center">
+      <img src="/static/favicon.svg" alt="" class="mb-8" style="width:5.5rem;height:5.5rem">
+      <div class="text-6xl text-slate-200 font-bold mb-5">${finita ? 'Gara terminata' : 'Classifica oscurata'}</div>
       <div class="text-slate-500 text-2xl">
         ${finita ? 'La classifica finale verrà svelata a breve' : 'La classifica sarà svelata al termine della gara'}
       </div>
-      ${finita ? '' : `<div class="font-mono text-5xl font-bold text-slate-400 mt-6">${fmtTime(Math.max(0, state.remaining_seconds))}</div>`}
+      ${finita ? '' : `<div class="etichetta mt-10" style="font-size:1rem">Tempo rimanente</div>
+        <div class="orologio text-7xl mt-2">${fmtTime(Math.max(0, state.remaining_seconds))}</div>`}
+    </div>
+  </div>`;
+}
+
+// --- PRIMA DELL'INIZIO (classifica sugli schermi non interni): avviso ed elenco delle squadre ---
+// Le colonne sono quante servono perché l'elenco stia nell'altezza dello schermo (senza superare la
+// larghezza): con poche squadre una colonna sola, con tante si affiancano.
+function schermataPrimaDellInizio() {
+  const s = sc();
+  const teams = [...state.teams].sort((a, b) => a.number - b.number);
+  const main = document.getElementById('main-content');
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const fs = parseFloat(s.nameFs) * rem;
+  const rigaPx = fs * 2.1;                                   // altezza di una riga con la sua spaziatura
+  const colPx = parseFloat(s.nameW) * rem + fs * 9;         // numero + nome + città
+  const spazioPx = Math.max(rigaPx * 3, main.clientHeight - 13 * rem);  // sotto all'avviso
+  const righeMax = Math.max(1, Math.floor(spazioPx / rigaPx));
+  const colMax = Math.max(1, Math.floor((main.clientWidth - rem) / (colPx + 3 * rem)));  // 3rem tra colonne, 4rem di margini
+  const col = Math.min(colMax, Math.max(1, Math.ceil(teams.length / righeMax)));
+  const righe = Math.ceil(teams.length / col);
+  let elenco = '';
+  teams.forEach((t, i) => {
+    const zebra = (i % righe) % 2 === 1 ? 'background:var(--c-riga);' : '';
+    elenco += `<div style="${zebra}break-inside:avoid;display:flex;align-items:baseline;gap:0.6em;
+                          padding:${fs * 0.3}px 0.6em;border-radius:0.25rem;font-size:${s.nameFs}">
+      <span style="color:var(--c-sub);font-weight:600;min-width:1.6em;text-align:right">${String(t.number).padStart(2, '0')}</span>
+      <span class="${t.is_guest ? 'text-orange-300' : 'text-slate-200'}" style="font-weight:600">${t.name}</span>
+      <span style="color:var(--c-sub);font-size:0.8em">${t.city || ''}</span>
+      ${t.is_guest ? '<span class="etichetta" style="color:var(--c-barra-ospite);font-size:0.6em">Ospite</span>' : ''}
+    </div>`;
+  });
+  return `<div class="h-full overflow-y-auto px-8 py-6 flex flex-col items-center">
+    <div class="text-center mb-6">
+      <div class="text-5xl font-bold text-slate-200">La gara non è ancora iniziata</div>
+      <div class="text-slate-500 text-2xl mt-3">La classifica sarà visibile dall'inizio della gara</div>
+    </div>
+    <div class="titolo-vista mb-3" style="font-size:${s.titleFs}">Squadre partecipanti (${teams.length})</div>
+    <div style="column-count:${col};column-gap:3rem;width:${col * colPx + (col - 1) * 3 * rem}px;max-width:100%">
+      ${elenco}
     </div>
   </div>`;
 }
@@ -228,18 +312,32 @@ function schermataOscurata() {
 // --- RANKING ---
 function renderRanking() {
   if (state.blackout_active) return schermataOscurata();
+  if (state.status === 'created' && !state.internal) return schermataPrimaDellInizio();
   const teams = state.teams;
   const maxScore = Math.max(...teams.map(t => t.total), 1);
   const nq = state.num_qualified;
   const s = sc();
+  // Soglia di qualificazione: linea verticale sottile sulle barre, poco prima della fine della barra
+  // dell'ultima qualificata (ospiti esclusi), come un traguardo da superare: 0,5rem più indietro, ma mai
+  // oltre la metà della distanza dalla prima non qualificata, che resta sempre prima della linea.
+  const inGara = teams.filter(t => !t.is_guest);
+  let soglia = '';
+  if (nq > 0 && nq < inGara.length) {
+    const fQ = inGara[nq - 1].total / maxScore, fN = inGara[nq].total / maxScore;
+    const barre = `(100% - (${s.rankW} + ${s.nameW} + ${s.scoreW} + 3 * ${s.gap}))`;  // larghezza delle barre
+    const inizioBarre = `(${s.rankW} + ${s.nameW} + ${s.scoreW} + 3 * ${s.gap})`;
+    soglia = `<div aria-hidden="true" style="position:absolute;top:-0.3rem;bottom:-0.3rem;width:2px;z-index:1;
+                pointer-events:none;background:var(--c-qualifica);opacity:0.7;transform:translateX(-1px);
+                left:calc(${inizioBarre} + ${barre} * ${fQ.toFixed(4)} - min(0.5rem, ${barre} * ${((fQ - fN) / 2).toFixed(4)}))"></div>`;
+  }
   let html = `<div class="h-full overflow-y-auto px-4 py-3">
     <div style="display:flex;flex-direction:column;gap:${s.gap}">`;
   html += rigaTitolo('Classifica');
+  html += `<div style="position:relative;display:flex;flex-direction:column;gap:${s.gap}">${soglia}`;
   teams.forEach((t, i) => {
     const isGuest = t.is_guest;
     const pct = Math.max(2, (t.total / maxScore) * 100);
-    const showLine = !isGuest && nq > 0 && i === nq - 1 && i < teams.length - 1;
-    const barColor = isGuest ? 'bg-orange-500' : 'bg-blue-500';
+    const barColor = isGuest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
     const guestTag = isGuest ? ' <span style="font-size:0.65rem;color:#fb923c">ospite</span>' : '';
     html += rigaBarra({
       label: { text: t.name + guestTag, color: isGuest ? 'text-orange-300' : 'text-slate-200' },
@@ -247,11 +345,11 @@ function renderRanking() {
       rank: isGuest ? '—' : i + 1,
       barColor, pct,
       value: Math.round(t.total),
-      valueColor: 'text-slate-100',
-      separator: showLine,
+      valueColor: 'color:var(--c-fg)',
+      zebra: i % 2 === 1,
     });
   });
-  html += `</div></div>`;
+  html += `</div></div></div>`;
   return html;
 }
 
@@ -264,17 +362,17 @@ function renderTeamList() {
   let html = `<div class="h-full overflow-y-auto px-4 py-3">
     <div style="display:flex;flex-direction:column;gap:${s.gap}">`;
   html += rigaTitolo('Elenco squadre');
-  teams.forEach(t => {
+  teams.forEach((t, i) => {
     const pct = Math.max(2, (t.total / maxScore) * 100);
-    const barColor = t.is_guest ? 'bg-orange-500' : 'bg-blue-500';
+    const barColor = t.is_guest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
     html += rigaBarra({
       label: { text: t.name, color: t.is_guest ? 'text-orange-300' : 'text-slate-200' },
       sublabel: t.city,
       rank: String(t.number).padStart(2, '0'),
       barColor, pct,
       value: Math.round(t.total),
-      valueColor: 'text-slate-100',
-      separator: false,
+      valueColor: 'color:var(--c-fg)',
+      zebra: i % 2 === 1,
     });
   });
   html += `</div></div>`;
@@ -289,17 +387,17 @@ function renderProblemValues() {
   let html = `<div class="h-full overflow-y-auto px-4 py-3">
     <div style="display:flex;flex-direction:column;gap:${s.gap}">`;
   html += rigaTitolo('Valori dei problemi');
-  probs.forEach(p => {
+  probs.forEach((p, i) => {
     const pct = Math.max(2, (p.value / maxVal) * 100);
     html += rigaBarra({
       label: { text: p.name, color: 'text-slate-200' },
       sublabel: '',
       rank: String(p.number).padStart(2, '0'),
-      barColor: 'bg-yellow-500',
+      barColor: 'var(--c-barra-valore)',
       pct,
       value: Math.round(p.value),
-      valueColor: 'text-yellow-300',
-      separator: false,
+      valueColor: 'color:var(--c-valore)',
+      zebra: i % 2 === 1,
     });
   });
   html += `</div></div>`;
@@ -327,12 +425,12 @@ function renderCompStatus() {
     <table class="w-full border-collapse">
       <thead>
         <tr class="text-slate-400">
-          <th class="text-left pr-3 font-medium sticky left-0 bg-slate-900"
+          <th class="text-left pr-3 titolo-vista sticky left-0 bg-slate-900"
               style="font-size:${s.titleFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">Stato gara</th>`;
   probs.forEach(p => {
     html += `<th class="text-center font-medium" style="min-width:${s.cellMinW};padding:${s.cellPy} 2px">
       <div style="font-size:${s.rankFs}" class="font-bold text-slate-300">${String(p.number).padStart(2,'0')}</div>
-      <div style="font-size:${s.rankFs}" class="text-yellow-400 font-mono font-bold">${Math.round(p.value)}</div>
+      <div style="font-size:${s.rankFs}" class="font-bold" style="color:var(--c-valore)">${Math.round(p.value)}</div>
     </th>`;
   });
   html += `</tr></thead><tbody>`;
@@ -343,17 +441,17 @@ function renderCompStatus() {
     const teamColor = t.is_guest ? 'text-orange-300' : 'text-slate-200';
     // Linea rossa sotto l'ultima qualificata, come nella classifica.
     const linea = !t.is_guest && nq > 0 && ri === nq - 1 && ri < teams.length - 1
-      ? 'style="border-bottom:3px solid #ef4444"' : '';
+      ? 'style="border-bottom:3px solid var(--c-qualifica)"' : '';
     html += `<tr class="${rowBg}" ${linea}>
       <td class="pr-3 font-semibold ${teamColor} whitespace-nowrap sticky left-0 ${rowBg}"
           style="padding-top:${s.cellPy};padding-bottom:${s.cellPy}">
         <div class="flex items-baseline justify-between gap-4">
           <span>
-            <span class="font-mono text-slate-400 mr-1" style="font-size:${s.nameFs}">${String(t.number).padStart(2,'0')}</span>
+            <span class="text-slate-400 mr-1" style="font-size:${s.nameFs}">${String(t.number).padStart(2,'0')}</span>
             <span style="font-size:${s.nameFs}">${t.name}</span>
             <span class="text-slate-400 font-normal ml-1" style="font-size:${s.nameFs}">${t.city}</span>
           </span>
-          <span class="font-mono font-bold text-slate-100" style="font-size:${s.nameFs}">${Math.round(t.total)}</span>
+          <span class="font-bold text-slate-100" style="font-size:${s.nameFs}">${Math.round(t.total)}</span>
         </div>
       </td>`;
     probs.forEach(p => {
@@ -369,7 +467,7 @@ function renderCompStatus() {
       html += `<td class="text-center" style="padding:${s.cellPy} 2px">
         <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center"
              style="min-height:calc(${s.cellFs} * 2.2);padding:2px 4px">
-          <span class="font-mono font-bold ${textColor}" style="font-size:${s.cellFs}">${text}</span>
+          <span class="font-bold ${textColor}" style="font-size:${s.cellFs}">${text}</span>
         </div>
       </td>`;
     });
@@ -379,7 +477,7 @@ function renderCompStatus() {
   html += `</tbody><tfoot><tr>
     <td class="pr-3 text-slate-400 font-medium sticky left-0 bg-slate-900"
         style="font-size:${s.nameFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">
-      Risolutori <span class="font-mono text-slate-500 ml-1">(n=${n})</span>
+      Risolutori <span class="text-slate-500 ml-1">(n=${n})</span>
     </td>`;
   probs.forEach(p => {
     const count = Math.min(p.num_solvers, n);
@@ -387,7 +485,7 @@ function renderCompStatus() {
     if (count >= n) bg = 'bg-red-800 text-red-200';
     else if (count >= 1) bg = 'bg-yellow-800 text-yellow-200';
     html += `<td class="text-center" style="padding:${s.cellPy} 2px">
-      <span class="font-mono font-bold px-1 rounded ${bg}" style="font-size:${s.rankFs}">${count}</span>
+      <span class="font-bold px-1 rounded ${bg}" style="font-size:${s.rankFs}">${count}</span>
     </td>`;
   });
   html += `</tr></tfoot></table></div>`;
@@ -415,7 +513,7 @@ function renderMatrix() {
     <table class="w-full border-collapse">
       <thead>
         <tr class="text-slate-400">
-          <th class="text-left pr-3 font-medium sticky left-0 bg-slate-900"
+          <th class="text-left pr-3 titolo-vista sticky left-0 bg-slate-900"
               style="font-size:${s.titleFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">Matrice</th>`;
   probs.forEach(p => {
     html += `<th class="text-center font-medium" style="min-width:${s.cellMinW};padding:${s.cellPy} 2px">
@@ -428,7 +526,7 @@ function renderMatrix() {
     const tone = ri % 2;
     const rowBg = tone === 0 ? 'bg-slate-800' : 'bg-slate-700';
     html += `<tr class="${rowBg}">
-      <td class="pr-3 font-mono font-bold whitespace-nowrap sticky left-0 ${rowBg} ${t.is_guest ? 'text-orange-300' : 'text-slate-200'}"
+      <td class="pr-3 font-bold whitespace-nowrap sticky left-0 ${rowBg} ${t.is_guest ? 'text-orange-300' : 'text-slate-200'}"
           style="font-size:${s.rankFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">${String(t.number).padStart(2,'0')}</td>`;
     probs.forEach(p => {
       const solved = t.problem_solved[p.id];
@@ -440,7 +538,7 @@ function renderMatrix() {
       else                 bg = cellBg.empty[tone];
       html += `<td class="text-center" style="padding:${s.cellPy} 2px">
         <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center" style="min-height:calc(${s.cellFs} * 2.2);padding:2px 4px">
-          <span class="font-mono font-bold text-red-300" style="font-size:${s.cellFs}">${text}</span>
+          <span class="font-bold text-red-300" style="font-size:${s.cellFs}">${text}</span>
         </div>
       </td>`;
     });
@@ -470,7 +568,7 @@ function renderFinalRanking() {
 
   let html = `<div class="h-full overflow-y-auto px-8 py-4">
     <div class="max-w-3xl mx-auto">
-    <div class="font-bold text-slate-200 mb-3" style="font-size:${sc().titleFs}">Classifica finale</div>
+    <div class="titolo-vista mb-3" style="font-size:${sc().titleFs}">Classifica finale</div>
     <div class="space-y-3">`;
 
   for (let i = 0; i < total; i++) {
@@ -488,16 +586,17 @@ function renderFinalRanking() {
       const isQualified = nq > 0 && pos <= nq;
       // Spazio visivo tra l'ultima qualificata e la prima non-qualificata
       const gapBefore = (nq > 0 && !isQualified && pos === nq + 1 && i >= revealedFrom) ? 'mt-6' : '';
-      const border = isQualified ? 'border-l-4 border-yellow-400' : '';
+      const bordo = isQualified ? 'border-left:4px solid var(--c-accento)' : '';
+      const podio = ['var(--c-oro)', 'var(--c-argento)', 'var(--c-bronzo)'][i];
       const animClass = isJustRevealed ? 'reveal-anim' : '';
-      html += `<div class="flex items-center gap-4 bg-slate-700 rounded-xl px-6 py-4 ${border} ${gapBefore} ${animClass}">
-        <span class="text-4xl font-bold ${pos <= 3 ? 'text-yellow-400' : 'text-slate-300'} w-12 text-right">${pos}</span>
+      html += `<div class="flex items-center gap-4 bg-slate-700 rounded-xl px-6 py-4 ${gapBefore} ${animClass}" style="${bordo}">
+        <span class="text-4xl font-bold ${podio ? '' : 'text-slate-300'} w-12 text-right" style="${podio ? 'color:' + podio : ''}">${pos}</span>
         <div class="flex-1">
           <div class="font-bold text-xl text-slate-100">${t.name}</div>
           <div class="text-slate-400 text-sm">${t.city}</div>
         </div>
-        <span class="font-mono text-2xl font-bold text-slate-200">${Math.round(t.total)}</span>
-        ${isQualified ? '<span class="text-yellow-400 text-sm font-semibold ml-2">qualificata</span>' : ''}
+        <span class="text-2xl font-bold text-slate-200">${Math.round(t.total)}</span>
+        ${isQualified ? '<span class="etichetta ml-2" style="color:var(--c-accento)">Qualificata</span>' : ''}
       </div>`;
     }
   }
@@ -510,10 +609,10 @@ function renderFinalRanking() {
       html += `<div class="flex items-center gap-4 bg-slate-800 rounded-xl px-6 py-3 opacity-60">
         <span class="text-2xl font-bold text-orange-400 w-12 text-right">—</span>
         <div class="flex-1">
-          <div class="font-semibold text-orange-300">${t.name} <span class="text-orange-500 text-xs">ospite</span></div>
+          <div class="font-semibold text-orange-300">${t.name} <span class="etichetta ml-1" style="color:var(--c-barra-ospite)">Ospite</span></div>
           <div class="text-slate-400 text-sm">${t.city}</div>
         </div>
-        <span class="font-mono text-xl font-bold text-slate-400">${Math.round(t.total)}</span>
+        <span class="text-xl font-bold text-slate-400">${Math.round(t.total)}</span>
       </div>`;
     });
   }
