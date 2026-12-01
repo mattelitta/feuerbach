@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Backup — Gare di Mate{% endblock %}
+{% block content %}
+{% macro tabella(files, vuoto) %}
+{% if files %}
+<div class="overflow-x-auto">
+<table class="w-full text-sm">
+  <tbody class="divide-y">
+    {% for f in files %}
+    <tr>
+      <td class="py-2 pr-3 break-all">{{ f.nome }}</td>
+      <td class="py-2 pr-3 whitespace-nowrap text-gray-500 tabular-nums">{{ f.modificato.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td class="py-2 pr-3 whitespace-nowrap text-gray-500 tabular-nums text-right">{{ [1, (f.dimensione / 1024)|round|int]|max }} KB</td>
+      <td class="py-2 whitespace-nowrap text-right">
+        <a href="/admin/backup/scarica?f={{ f.relativo|urlencode }}" class="link text-xs mr-2">Scarica</a>
+        <form method="post" action="/admin/backup/ripristina" class="inline">
+          <input type="hidden" name="f" value="{{ f.relativo }}">
+          <button class="link text-xs">Ripristina…</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-sm text-gray-400">{{ vuoto }}</p>
+{% endif %}
+{% endmacro %}
+
+<div class="flex items-center justify-between mb-4">
+  <h1 class="titolo-pagina">Backup</h1>
+  <a href="/admin/" class="text-sm text-gray-500 hover:underline">← Tutte le gare</a>
+</div>
+{% if request.query_params.get('errore') %}
+<div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4">{{ request.query_params.get('errore') }}</div>
+{% endif %}
+{% if request.query_params.get('esito') %}
+<div class="bg-green-100 border border-green-300 text-green-800 rounded-lg px-4 py-3 mb-4">{{ request.query_params.get('esito') }}</div>
+{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-2 items-start mb-6">
+  <section class="bg-white rounded-lg border p-6">
+    <h2 class="font-semibold text-gray-700 mb-1">Esporta</h2>
+    <p class="text-sm text-gray-500 mb-4">Un file con la gara (squadre, problemi, consegne, jolly, bonus, display),
+      da conservare o da importare su un altro computer. Password e dispositivi collegati non vengono esportati.</p>
+    {% if gare %}
+    <form method="get" action="/admin/backup/esporta" class="flex flex-wrap items-end gap-3 mb-3">
+      <div class="flex-1 min-w-0">
+        <label class="block text-sm font-medium mb-1" for="esporta-gara">Gara</label>
+        <select id="esporta-gara" name="gara" class="w-full max-w-full border rounded px-3 py-2">
+          {% for g in gare %}
+          <option value="{{ g.id }}">{{ g.name }}{% if g.date %} ({{ g.date }}){% endif %} — {{ etichetta_stato(g.status) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primario">Esporta</button>
+    </form>
+    <a href="/admin/backup/esporta-tutto" class="btn btn-secondario">Esporta tutte le gare in un file</a>
+    {% else %}
+    <p class="text-sm text-gray-400">Nessuna gara da esportare.</p>
+    {% endif %}
+  </section>
+
+  <section class="bg-white rounded-lg border p-6">
+    <h2 class="font-semibold text-gray-700 mb-1">Importa</h2>
+    <p class="text-sm text-gray-500 mb-4">Un file esportato o un backup. Prima di importare si vede cosa contiene
+      e, se una gara è già presente, si sceglie se sostituirla, tenerle entrambe o saltarla.</p>
+    <form method="post" action="/admin/backup/importa" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-0">
+        <label class="block text-sm font-medium mb-1" for="importa-file">File</label>
+        <input id="importa-file" name="file" type="file" accept=".db" required class="w-full max-w-full text-sm">
+      </div>
+      <button class="btn btn-primario">Importa…</button>
+    </form>
+  </section>
+</div>
+
+<section class="bg-white rounded-lg border p-6 mb-6">
+  <h2 class="font-semibold text-gray-700 mb-1">Backup delle gare</h2>
+  <p class="text-sm text-gray-500 mb-1">Si fanno da soli. "Ripristina" porta alla stessa pagina dell'importazione:
+    si sceglie se sostituire la gara presente o tenerle entrambe.</p>
+  <p class="text-xs text-gray-400 mb-4 break-all">Cartella: {{ cartella }}</p>
+
+  <h3 class="text-sm font-semibold text-gray-700 mt-2 mb-1">Definitivi</h3>
+  <p class="text-xs text-gray-500 mb-2">Uno per gara: alla fine, a ogni calcolo della classifica finale e
+    all'archiviazione. Restano finché non li cancelli dalla cartella.</p>
+  {{ tabella(elenco.definitivi, "Nessuna gara terminata finora.") }}
+
+  <h3 class="text-sm font-semibold text-gray-700 mt-6 mb-1">Durante la gara</h3>
+  <p class="text-xs text-gray-500 mb-2">A ogni minuto di gara: restano gli ultimi {{ recenti }} e uno per ogni
+    quarto d'ora ({{ quarto }}, {{ 2 * quarto }}, {{ 3 * quarto }}… minuti). Si cancellano quando la gara viene archiviata.</p>
+  {% for gruppo in elenco.durante %}
+  <p class="text-sm font-medium mt-3 mb-1">{{ gruppo.titolo }}</p>
+  {{ tabella(gruppo.file, "") }}
+  {% else %}
+  <p class="text-sm text-gray-400">Nessuna gara in corso o da archiviare.</p>
+  {% endfor %}
+
+  <h3 class="text-sm font-semibold text-gray-700 mt-6 mb-1">Gare eliminate o sostituite</h3>
+  <p class="text-xs text-gray-500 mb-2">Copia di ogni gara fatta subito prima di eliminarla o di sostituirla con un'importazione.</p>
+  {{ tabella(elenco.eliminate, "Nessuna.") }}
+</section>
+
+<section class="bg-white rounded-lg border p-6">
+  <h2 class="font-semibold text-gray-700 mb-1">Backup degli aggiornamenti</h2>
+  <p class="text-sm text-gray-500 mb-4">Copia dell'intero database fatta prima che un aggiornamento del programma
+    ne cambiasse la struttura. Ripristinandola si scelgono le gare da recuperare.</p>
+  {{ tabella(elenco.aggiornamenti, "Nessuno.") }}
+</section>
+{% endblock %}

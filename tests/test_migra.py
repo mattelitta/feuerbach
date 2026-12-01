@@ -19,7 +19,7 @@ def version():
 
 
 def cleanup():
-    for f in [DB, *DATI.glob("gare-backup-*.db")]:
+    for f in [DB, *DATI.rglob("gare-backup-*.db")]:
         f.unlink(missing_ok=True)
 
 
@@ -34,7 +34,7 @@ check("database di una versione più recente -> codice 2", migra() == 2 and vers
 cleanup()
 make_legacy_db(DB)
 check("database 1.0 -> codice 0, migrato, backup creato",
-      migra() == 0 and version() == SCHEMA_VERSION and len(list(DATI.glob("gare-backup-*.db"))) == 1)
+      migra() == 0 and version() == SCHEMA_VERSION and len(list(DATI.rglob("gare-backup-*.db"))) == 1)
 
 c = sqlite3.connect(DB)
 c.execute("PRAGMA user_version = 2")

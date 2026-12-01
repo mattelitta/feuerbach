@@ -19,7 +19,8 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 formato.registra(templates)
 
 SCALA_MAX = 7  # scala del testo dei display: 1 (30+ squadre) … 7 (poche squadre)
-VIEWS = ["test", "ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking"]
+VIEWS = ["test", "ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking", "message"]
+MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX = 120, 600
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -44,6 +45,7 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
         "views": VIEWS,
         "scala_max": SCALA_MAX,
         "rotazione_secondi": ROTAZIONE_SECONDI,
+        "messaggio_max": (MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX),
         # dispositivi che mostrano ogni display adesso (anche più di uno sullo stesso display)
         "collegati": {d.id: collegamenti.collegati(d.id) for d in displays},
         "local_ip": auth.get_local_ip(),
@@ -141,6 +143,36 @@ async def regia_set_interno(
 
 
 ROTAZIONE_SECONDI = (3, 3600)
+
+
+@router.post("/{comp_id}/messaggio")
+async def regia_messaggio(
+    request: Request,
+    comp_id: int,
+    titolo: str = Form(""),
+    testo: str = Form(""),
+    mostra: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Testo della vista "Messaggio" (uguale per tutti i display della gara). Con mostra=pubblici la vista
+    Messaggio va su tutti i display non interni, anche quelli con le viste alternate (l'alternanza si
+    ferma); gli schermi interni (es. sala dello staff) restano come sono."""
+    comp = db.get(Competition, comp_id)
+    if not comp:
+        raise HTTPException(status_code=404)
+    titolo = " ".join(titolo.split())[:MESSAGGIO_TITOLO_MAX]
+    righe = [r.rstrip() for r in testo.replace("\r\n", "\n").split("\n")]
+    testo = "\n".join(righe).strip()[:MESSAGGIO_TESTO_MAX]
+    comp.message_title = titolo or None
+    comp.message_text = testo or None
+    if mostra == "pubblici":
+        for disp in comp.displays:
+            if disp.internal:
+                continue
+            disp.current_view = "message"
+            disp.rotation_enabled = False
+    db.commit()
+    return RedirectResponse(f"/regia/{comp_id}#messaggio", status_code=303)
 
 
 @router.post("/{comp_id}/display/{display_id}/rotazione")

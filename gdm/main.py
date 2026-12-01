@@ -12,10 +12,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from gdm import auth
+from gdm import backup
+from gdm import formato
 from gdm import tempo
 from gdm.database import get_db, init_db, SessionLocal
 from gdm.paths import STATIC_DIR, TEMPLATES_DIR
 from gdm.routers import admin, inserimento, regia, display
+from gdm.routers import backup as backup_router
 
 log = logging.getLogger(__name__)
 
@@ -32,13 +35,16 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     asyncio.create_task(broadcast_loop())
+    asyncio.create_task(backup_loop())
     yield
 
 
 app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
+formato.registra(templates)
 
+app.include_router(backup_router.router, prefix="/admin/backup")
 app.include_router(admin.router, prefix="/admin")
 app.include_router(inserimento.router, prefix="/inserimento")
 app.include_router(regia.router, prefix="/regia")
@@ -228,6 +234,25 @@ async def broadcast_loop():
             log.exception("Errore nel ciclo di aggiornamento (si riprova tra un secondo)")
         finally:
             db.close()
+
+
+def _backup_automatici():
+    db = SessionLocal()
+    try:
+        backup.pianificatore.esegui(db)
+    finally:
+        db.close()
+
+
+async def backup_loop():
+    """Ogni 2 secondi: backup a ogni minuto delle gare in corso, backup definitivo delle gare terminate,
+    pulizia all'archiviazione (vedi backup.py). In un thread, per non fermare le pagine mentre scrive."""
+    while True:
+        await asyncio.sleep(2)
+        try:
+            await asyncio.to_thread(_backup_automatici)
+        except Exception:
+            log.exception("Errore nei backup automatici (si riprova tra poco)")
 
 
 @app.get("/favicon.ico", include_in_schema=False)

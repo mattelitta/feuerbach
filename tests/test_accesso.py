@@ -55,6 +55,12 @@ for p in ("/inserimento/1", "/display/", "/display/1", "/display/1/schermo/1"):
     check(f"remoto apre {p}", st == 200)
 st, _, b = r("/display/api/1/schermo/1/stato")
 check("remoto: API display con dati", st == 200 and '"view"' in b)
+import json  # noqa: E402
+from _util import REMOTE_IP as IP_REMOTO  # noqa: E402
+schermo = json.loads(b).get("schermo", {}) if st == 200 else {}
+check("remoto: la vista di prova mostra il suo indirizzo e l'accesso con cui è collegato (completo)",
+      schermo.get("ip") == IP_REMOTO and schermo.get("ruolo") == "completo" and schermo.get("accesso") == "Completo" and schermo.get("accesso_dettaglio") == "inserimento e display",
+      str(schermo))
 
 # --- regia: tutti i dispositivi collegati allo stesso display, e aggiornamento quando uno si collega ---
 import re  # noqa: E402

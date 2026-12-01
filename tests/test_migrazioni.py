@@ -31,7 +31,7 @@ def info(p):
 
 
 def backups():
-    return sorted(WORK.glob("gare-backup-*.db"))
+    return sorted(WORK.rglob("gare-backup-*.db"))
 
 
 def clear_backups():

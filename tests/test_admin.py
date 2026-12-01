@@ -107,7 +107,7 @@ check("consegna: tasto Conferma selezionato all'apertura",
 for pagina in ("/admin/", "/admin/gara/1", "/inserimento/1", "/inserimento/1/consegne", "/regia/1"):
     b = req(pagina)[2]
     check(f"{pagina}: modalità scura disponibile (tasto e tema letto dal browser)",
-          'href="/static/css/scuro.css"' in b and 'id="tasto-tema"' in b and "localStorage.getItem('gdm-tema')" in b)
+          'href="/static/css/scuro.css?v=' in b and 'id="tasto-tema"' in b and "localStorage.getItem('gdm-tema')" in b)
 req("/regia/1/display/aggiungi", {"name": "Tema"})
 disp = db("SELECT id FROM displays WHERE competition_id=1 ORDER BY id DESC")[0][0]
 viewer = req(f"/display/1/schermo/{disp}")[2]
@@ -116,7 +116,13 @@ check("schermo del display: nessuna modalità scura delle pagine di lavoro",
 check("display: aspetto ufficiale (testata con logo, stato e tempo rimanente, carattere Inter a cifre tabulari)",
       'class="testata ' in viewer and '<img src="/static/favicon.svg"' in viewer and ">Tempo rimanente<" in viewer
       and "/static/fonts/inter-latin-var.woff2" in viewer and "tabular-nums" in viewer
-      and "font-family:monospace" not in viewer and viewer.count("font-mono") == 1)  # solo l'indirizzo nella vista di prova
+      and "font-family:monospace" not in viewer and "font-mono" not in viewer)
+api_t = json.loads(req(f"/display/api/1/schermo/{disp}/stato")[2])
+check("vista di prova: nome dello schermo, indirizzo, tipo (interno o pubblico) e accesso, in evidenza",
+      api_t.get("schermo", {}).get("nome") == "Tema" and api_t["schermo"]["ip"] == "127.0.0.1"
+      and api_t["schermo"]["interno"] is False and api_t["schermo"]["ruolo"] == "server"
+      and all(t in viewer.split("function renderTest()")[1][:1600]
+              for t in ("Indirizzo di questo schermo", "Collegato al server", "Tipo di schermo", "Accesso", "escapeHtml(s.nome")))
 classifica_js = viewer.split("function renderRanking()")[1][:250]
 check("classifica prima dell'inizio (solo schermi non interni): avviso ed elenco delle squadre su più colonne",
       "if (state.status === 'created' && !state.internal) return schermataPrimaDellInizio();" in classifica_js
@@ -282,6 +288,12 @@ st, _, tema = req("/static/css/tema.css")
 check("foglio dello stile comune servito e collegato prima di quello scuro",
       st == 200 and ".btn-primario" in tema and "html.scuro .btn-secondario" in tema
       and home.index("/static/css/tema.css") < home.index("/static/css/scuro.css"))
+versione = (APP / "VERSION").read_text(encoding="utf-8").strip()
+check("CSS e script con la versione nell'indirizzo (dopo un aggiornamento i browser non usano quelli vecchi)",
+      f'tema.css?v={versione}"' in home and f'scuro.css?v={versione}"' in home and f'alpine.min.js?v={versione}"' in home
+      and f'tailwind.js?v={versione}"' in home)
+check("tema chiaro: grigio chiaro più leggibile per suggerimenti e numeri (contrasto 4,3:1 invece di 2,5:1)",
+      ":root .text-gray-400 { color: #737a86; }" in tema)
 with _ur.urlopen(BASE + "/static/fonts/inter-latin-var.woff2", timeout=10) as fnt:
     check("carattere Inter incluso nel programma (funziona senza Internet)", fnt.status == 200 and fnt.read(4) == b"wOF2")
 check("barra superiore ardesia, con la sezione corrente evidenziata",
@@ -303,4 +315,33 @@ check("127.0.0.1: barra completa e Admin raggiungibile",
 st, h, _ = req("/admin/", base=f"http://{lan_ip()}:{PORT}")
 check("dal suo IP di rete il server è un dispositivo come gli altri: rimandato all'indirizzo HTTPS",
       st == 301 and h["location"].startswith(f"https://{lan_ip()}:"))
+
+# --- vista "Messaggio" dei display ---
+req("/regia/1/display/aggiungi", {"name": "Messaggi"})
+disp_m = db("SELECT id FROM displays WHERE name='Messaggi'")[0][0]
+db(f"UPDATE displays SET rotation_enabled=1, rotation_views_json='[\"ranking\", \"matrix\"]' WHERE id={disp_m}")
+req("/regia/1/display/aggiungi", {"name": "Staff"})
+disp_staff = db("SELECT id FROM displays WHERE name='Staff'")[0][0]
+req(f"/regia/1/display/{disp_staff}/vista", {"view": "ranking"})
+req(f"/regia/1/display/{disp_staff}/interno", {"interno": "1"})
+st, h, _ = req("/regia/1/messaggio", {"titolo": "  Pausa   <b>pranzo</b> ", "testo": "Si riprende\r\nalle 15:30  \r\n\r\n",
+                                      "mostra": "pubblici"})
+api = json.loads(req(f"/display/api/1/schermo/{disp_m}/stato")[2])
+check("regia: messaggio salvato (spazi tolti, a capo conservati) e mostrato sui display pubblici",
+      api["view"] == "message" and api["message_title"] == "Pausa <b>pranzo</b>"
+      and api["message_text"] == "Si riprende\nalle 15:30"
+      and db(f"SELECT current_view, rotation_enabled FROM displays WHERE id={disp_m}") == [("message", 0)], str(api.get("view")))
+check("«mostra sui display pubblici»: gli schermi interni restano sulla loro vista",
+      db(f"SELECT current_view FROM displays WHERE id={disp_staff}") == [("ranking",)])
+viewer_m = req(f"/display/1/schermo/{disp_m}")[2]
+regia_m = req("/regia/1")[2]
+check("display: vista Messaggio con il testo disinnescato (niente HTML della regia) e il nome della gara se vuoto",
+      "function renderMessage()" in viewer_m and "escapeHtml(titolo)" in viewer_m and "escapeHtml(testo)" in viewer_m
+      and "case 'message':" in viewer_m and "state.comp_name" in viewer_m.split("function renderMessage()")[1][:200])
+check("regia: riquadro del messaggio e vista Messaggio tra quelle sceglibili e alternabili",
+      'action="/regia/1/messaggio"' in regia_m and 'value="message"' in regia_m and ">Messaggio</" in regia_m
+      and 'name="viste" value="message"' in regia_m and 'value="pubblici"' in regia_m and "display pubblici<" in regia_m)
+req("/regia/1/messaggio", {"titolo": "", "testo": ""})
+check("messaggio cancellato: campi vuoti", json.loads(req(f"/display/api/1/schermo/{disp_m}/stato")[2])["message_title"] == ""
+      and db("SELECT message_title, message_text FROM competitions WHERE id=1") == [(None, None)])
 finish()

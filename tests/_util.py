@@ -139,7 +139,7 @@ def make_legacy_db(path: Path, with_data=True):
         c.execute("INSERT INTO problems (id, competition_id, number, name, answer) VALUES (1, 1, 1, 'P1', '0042')")
         c.execute("INSERT INTO submissions (competition_id, team_id, problem_id, answer, is_correct, is_post_game, "
                   "game_seconds, submitted_at) VALUES (1, 1, 1, '0042', 1, 0, 120, CURRENT_TIMESTAMP)")
-    for table, column in (("submissions", "device_id"), ("competitions", "time_offset_seconds"),
+    for table, column in (("competitions", "uid"), ("submissions", "device_id"), ("competitions", "time_offset_seconds"),
                           ("competitions", "last_alive_at"), ("competitions", "recovery_crash_at"),
                           ("competitions", "recovery_downtime_seconds"), ("competitions", "insertions_locked"),
                           ("competitions", "final_ranking_json"), ("competitions", "final_computed_at"),

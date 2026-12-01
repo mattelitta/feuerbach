@@ -5,12 +5,13 @@ Software di gestione per gare a squadre di matematica. Permette di amministrare 
 ## Funzionalità
 
 - **Admin** — creazione e gestione gare; squadre e problemi (nella pagina "Modifica parametri", per non toccarli per sbaglio durante la gara); bonus o penalizzazioni in punti; controllo stato (avvia / pausa / riprendi / termina) e avanzamento manuale del tempo di gara; archivio delle gare concluse; viste dei display (classifica, valori problemi, stato gara, matrice) da aprire in un tab a sé, sempre interne (ignorano l'oscuramento e mostrano i jolly) anche per le gare archiviate; accessibile solo dal dispositivo host
+- **Backup, esportazione e importazione** — pagina "Backup" dell'Admin. Backup automatici di ogni gara: uno a ogni minuto di gara (restano gli ultimi 5 e uno per ogni quarto d'ora, cancellati quando la gara viene archiviata) e uno definitivo alla fine, sovrascritto a ogni calcolo della classifica finale e all'archiviazione; una copia di ogni gara prima di eliminarla. Esportazione di una gara o di tutte in un file e importazione su un altro computer: se una gara è già presente (riconosciuta da un codice univoco, non dall'id) si sceglie se sostituirla, tenerle entrambe o saltarla. Ripristinare un backup è importarlo; una gara che era in corso torna in pausa al minuto del backup
 - **PDF dei risultati** — a gara terminata e classifica calcolata, l'Admin scarica un PDF con la classifica finale e i valori dei problemi come grafici a barre e lo stato della gara
 - **Consegne con il tempo** — dallo storico consegne l'Admin può aggiungere una consegna dimenticata indicandone il tempo di gara (non oltre quello attuale); i punteggi si ricalcolano come se fosse stata inserita in quel momento; nello storico dell'Admin (e solo lì) queste consegne sono segnate "aggiunta da Admin"
 - **Modalità scura** per le pagine di lavoro (admin, inserimento, regia): tasto in alto a destra, vale solo per il browser su cui si attiva e non tocca i display
 - **Ripresa dopo un crash** — se il programma si chiude con una gara in corso, alla riapertura la gara riprende dal minuto raggiunto e un avviso propone di far avanzare il tempo della durata dell'interruzione (modificabile o ignorabile)
 - **Inserimento** — registrazione jolly e soluzioni durante e dopo la gara (la pagina si può aprire già prima della partenza: l'invio si attiva da solo quando la gara inizia); stato della gara, tempo alla fine e scadenze (domande sul testo, scelta jolly) sempre visibili in ordine di tempo, in giallo negli ultimi 2 minuti (jolly e domande anche in rosso nel minuto dopo la scadenza); squadre senza jolly evidenziate in giallo negli ultimi 2 minuti e in rosso dopo la scadenza, con un tasto per assegnare loro il jolly sul problema 01; errori di inserimento segnalati nella pagina; storico consegne (più recenti in alto) modificabile e filtrabile per squadra, problema e dispositivo che le ha inserite, con gli avanzamenti del tempo al loro posto; ottimizzato per uso rapido da tablet (il cursore passa da solo al campo successivo: es. `04` `03` Invio)
-- **Regia** — controllo dei display in sala (dispositivi collegati a ogni display con i loro indirizzi, aggiornati da soli; scelta della vista, oppure più viste che si alternano ogni tot secondi; scala del testo; schermi interni che ignorano l'oscuramento), rivelazione progressiva della classifica finale
+- **Regia** — controllo dei display in sala (dispositivi collegati a ogni display con i loro indirizzi, aggiornati da soli; scelta della vista, oppure più viste che si alternano ogni tot secondi; scala del testo; schermi interni che ignorano l'oscuramento), rivelazione progressiva della classifica finale; messaggio per i display (vista "Messaggio": testo in grande, con "Salva e mostra sui display pubblici", che lascia gli schermi interni sulla loro vista)
 - **Pagine sempre aggiornate** — le pagine di Admin e Regia e l'elenco delle gare dell'Inserimento si ricaricano da sole quando cambia lo stato della gara (avvio, pausa, oscuramento automatico, fine allo scadere del tempo, classifica finale calcolata, modifiche fatte da un'altra finestra); mai mentre si sta scrivendo in un campo o è aperta una finestra di conferma
 - **Display** — viste in tempo reale aggiornate via polling: classifica, elenco squadre, valori problemi, stato gara, classifica finale
 
@@ -44,7 +45,12 @@ già installata e la aggiorna; se Gare di Mate è aperto propone di chiuderlo. L
 La versione installata è scritta in basso nella finestra di Gare di Mate.
 Se la nuova versione cambia la struttura del database, le gare salvate vengono adattate in automatico
 già durante l'installazione; prima viene salvata una copia di sicurezza (`gare-backup-….db`) nella
-stessa cartella `Documenti\Gare di Mate`.
+cartella `Documenti\Gare di Mate\backup\aggiornamenti`.
+
+**Backup**: in `Documenti\Gare di Mate\backup`. `aggiornamenti` contiene le copie dell'intero database
+fatte prima degli aggiornamenti; `gare` il backup definitivo di ogni gara terminata, con le sottocartelle
+`durante la gara` (backup a ogni minuto, cancellati all'archiviazione) ed `eliminate` (copie delle gare
+eliminate o sostituite). Si scaricano e si ripristinano dalla pagina **Backup** dell'Admin.
 
 **Disinstallare**: menu Start → cartella *Gare di Mate* → *Disinstalla Gare di Mate*
 (oppure Impostazioni → App). Le gare salvate in `Documenti\Gare di Mate` non vengono eliminate.
@@ -197,13 +203,14 @@ lunga, diversa da quella del Wi-Fi, comunicata solo a chi inserisce.
 
 | Vista | Contenuto |
 |---|---|
-| `test` | Nome e IP del display |
+| `test` | Schermo di prova: nome del display, indirizzo di questo schermo e del server, tipo (interno o pubblico) e accesso con cui è collegato |
 | `ranking` | Classifica con barre, linea qualificate, oscurabile |
 | `team_list` | Elenco squadre per numero |
 | `problem_values` | Valori correnti dei problemi con barre |
 | `competition_status` | Griglia squadre × problemi con contributi e jolly; squadre in ordine di classifica con numero, nome e punteggio sulla destra (linea rossa sotto l'ultima qualificata) |
 | `matrix` | "Matrice": la stessa griglia con soli numeri di squadra e problema; casella verde se risolto, rossa con il numero di errori se solo sbagliato, bordo giallo spesso sul jolly (visibile come nello stato gara) |
 | `final_ranking` | Rivelazione progressiva gestita dalla Regia |
+| `message` | Messaggio scritto dalla Regia (es. "Pausa", "Premiazione alle 16"), in grande al centro; senza messaggio il nome della gara |
 
 La **scala del testo** di ogni display (1–7) è regolabile dalla Regia in tempo reale: scala 1 per 30+ squadre, scala 5 per 5–10 squadre, scale 6 e 7 per gare con pochissime squadre.
 Il **tema** (chiaro, predefinito e adatto alla proiezione, oppure scuro) si sceglie nei parametri della gara.
@@ -259,7 +266,7 @@ python tests/run.py
 
 # Suite completa (qualche minuto): prima di compilare una versione definitiva.
 # Aggiunge i test di sicurezza in rete, crash veri con riavvio, la modalità --migra
-# dell'installer, una gara di 2 minuti e il controllo dell'impaginazione in un browser.
+# dell'installer, una gara di 2 minuti, i backup e il controllo dell'impaginazione in un browser.
 python tests/run.py --completa
 
 # Dettaglio di ogni controllo

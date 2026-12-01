@@ -4,6 +4,7 @@ Per cambiare la struttura del database: aggiungere un passaggio in fondo a MIGRA
 (mai modificare o riordinare quelli esistenti) e aggiornare i modelli in models.py.
 """
 import logging
+import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +69,18 @@ def _archive_column(c):
     c.exec_driver_sql("UPDATE competitions SET archived_manual = 1 WHERE insertions_locked = 1")
 
 
+def _uid_column(c):
+    # Codice univoco di ogni gara: riconosce la stessa gara in database diversi (importazione dei backup).
+    _add_column(c, "competitions", "uid", "VARCHAR(32)")
+    c.exec_driver_sql("UPDATE competitions SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''")
+
+
+def _message_columns(c):
+    # Vista "Messaggio" dei display: testo scritto dalla regia (titolo grande e dettagli).
+    _add_column(c, "competitions", "message_title", "VARCHAR(120)")
+    _add_column(c, "competitions", "message_text", "TEXT")
+
+
 def _rotation_columns(c):
     _add_column(c, "displays", "rotation_enabled", "BOOLEAN DEFAULT 0")
     _add_column(c, "displays", "rotation_views_json", "TEXT")
@@ -95,6 +108,8 @@ MIGRATIONS = [
     # 16: tempo per le domande sul testo, 30 minuti di default anche per le gare già salvate (se durano di più)
     lambda c: c.exec_driver_sql("UPDATE competitions SET questions_minutes = 30 "
                                 "WHERE questions_minutes IS NULL AND duration_minutes > 30"),     # 16
+    _uid_column,                                                                               # 17
+    _message_columns,                                                                          # 18
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
@@ -107,9 +122,30 @@ def _set_version(conn, version: int):
     conn.exec_driver_sql(f"PRAGMA user_version = {int(version)}")
 
 
+def cartella_backup(db_path: Path) -> Path:
+    """Cartella delle copie fatte prima degli aggiornamenti (vedi anche backup.py)."""
+    return db_path.parent / "backup" / "aggiornamenti"
+
+
+def sposta_vecchi_backup(db_path: Path):
+    """Le versioni fino alla 1.3 salvavano queste copie accanto al database: vanno nella loro cartella."""
+    vecchi = list(db_path.parent.glob("gare-backup-*.db"))
+    if not vecchi:
+        return
+    dest = cartella_backup(db_path)
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in vecchi:
+        try:
+            shutil.move(str(f), str(dest / f.name))
+        except OSError:
+            log.exception("Backup %s non spostato", f)
+
+
 def backup(db_path: Path, from_version: int) -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest = db_path.with_name(f"gare-backup-{stamp}-schema{from_version}.db")
+    cartella = cartella_backup(db_path)
+    cartella.mkdir(parents=True, exist_ok=True)
+    dest = cartella / f"gare-backup-{stamp}-schema{from_version}.db"
     src = sqlite3.connect(db_path)
     dst = sqlite3.connect(dest)
     try:
@@ -120,8 +156,11 @@ def backup(db_path: Path, from_version: int) -> Path:
     return dest
 
 
-def run(engine, db_path: Path, create_tables) -> str:
-    """Porta il database allo schema corrente. Ritorna "nuovo", "invariato" o "aggiornato"."""
+def run(engine, db_path: Path, create_tables, fai_backup: bool = True) -> str:
+    """Porta il database allo schema corrente. Ritorna "nuovo", "invariato" o "aggiornato".
+    fai_backup=False solo per i file da importare (sono già copie)."""
+    if fai_backup:
+        sposta_vecchi_backup(db_path)
     with engine.connect() as conn:
         existed = conn.exec_driver_sql(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'competitions'"
@@ -143,7 +182,7 @@ def run(engine, db_path: Path, create_tables) -> str:
         return "invariato"
 
     try:
-        backup_path = backup(db_path, version)
+        backup_path = backup(db_path, version) if fai_backup else db_path
     except Exception as e:
         log.exception("Backup del database non riuscito")
         raise MigrationError(

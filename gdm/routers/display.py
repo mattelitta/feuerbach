@@ -98,8 +98,24 @@ async def display_api_stato(request: Request, comp_id: int, display_id: int, db:
     disp.ip_address = get_client_ip(request)  # ultimo dispositivo visto (per "ultimo contatto")
     collegamenti.segna(display_id, disp.ip_address)
     db.commit()
-    return stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal,
-                        text_scale=disp.text_scale or 3)
+    stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal,
+                         text_scale=disp.text_scale or 3)
+    stato["schermo"] = info_schermo(request, disp)
+    return stato
+
+
+def info_schermo(request: Request, disp: Display) -> dict:
+    """Per la vista di prova: chi è questo schermo e con che accesso è collegato."""
+    if getattr(request.state, "is_local", False):
+        accesso, ruolo = "Computer server (accesso completo)", "server"
+    else:
+        sessione = getattr(request.state, "session", None)
+        ruolo = sessione.role if sessione else ""
+        accesso = auth.ROLE_LABELS.get(ruolo, ruolo or "sconosciuto")
+    # "Completo (inserimento e display)" -> in grande "Completo", sotto "inserimento e display"
+    nome, _, dettaglio = accesso.partition(" (")
+    return {"nome": disp.name, "ip": disp.ip_address, "interno": bool(disp.internal),
+            "accesso": nome, "accesso_dettaglio": dettaglio.rstrip(")"), "ruolo": ruolo}
 
 
 def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text_scale: int) -> dict:
@@ -165,6 +181,8 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
         "display_theme": comp.display_theme or 'dark',
         "comp_name": comp.name,
         "comp_date": comp.date,
+        "message_title": comp.message_title or "",  # vista "Messaggio"
+        "message_text": comp.message_text or "",
         "status": comp.status,
         "elapsed_seconds": elapsed,
         "remaining_seconds": remaining,

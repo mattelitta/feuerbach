@@ -7,15 +7,15 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <script src="/static/vendor/tailwind.js"></script>
-  <script defer src="/static/vendor/alpine.min.js"></script>
+  <script src="/static/vendor/tailwind.js?v={{ ver }}"></script>
+  <script defer src="/static/vendor/alpine.min.js?v={{ ver }}"></script>
   <style>
     [x-cloak] { display: none !important; }
   </style>
   {# Modalità scura locale di questo browser (i display non usano questa pagina base).
      Applicata qui, prima del disegno della pagina, per evitare il lampo bianco. #}
-  <link rel="stylesheet" href="/static/css/tema.css">
-  <link rel="stylesheet" href="/static/css/scuro.css">
+  <link rel="stylesheet" href="/static/css/tema.css?v={{ ver }}">
+  <link rel="stylesheet" href="/static/css/scuro.css?v={{ ver }}">
   <script>
     try { if (localStorage.getItem('gdm-tema') === 'scuro') document.documentElement.classList.add('scuro'); } catch (e) {}
   </script>

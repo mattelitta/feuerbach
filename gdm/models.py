@@ -1,7 +1,8 @@
 import json
+import uuid
 from datetime import datetime, timedelta
 from sqlalchemy import (
-    Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
+    Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, text
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from gdm.database import Base
@@ -11,6 +12,10 @@ class Competition(Base):
     __tablename__ = "competitions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Codice univoco: riconosce la stessa gara in database diversi (backup e importazione, vedi backup.py).
+    # L'id invece cambia da un database all'altro. Una copia della gara ne riceve uno nuovo.
+    uid: Mapped[str] = mapped_column(String(32), default=lambda: uuid.uuid4().hex,
+                                     server_default=text("(lower(hex(randomblob(16))))"))
     name: Mapped[str] = mapped_column(String(200))
     date: Mapped[str] = mapped_column(String(20), default="")  # ISO date string; facoltativa: "" se non indicata
 
@@ -57,6 +62,9 @@ class Competition(Base):
 
     # Display
     display_theme: Mapped[str] = mapped_column(String(10), default='light')  # dark|light
+    # Vista "Messaggio": scritta dalla regia, uguale per tutti i display della gara (None = nessun messaggio).
+    message_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    message_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Final ranking reveal state
     revealed_positions: Mapped[int] = mapped_column(Integer, default=0)
@@ -286,7 +294,7 @@ class Display(Base):
     name: Mapped[str] = mapped_column(String(100))
     ip_address: Mapped[str] = mapped_column(String(50), default="")
     current_view: Mapped[str] = mapped_column(String(50), default="test")
-    # test|ranking|team_list|problem_values|competition_status|matrix|final_ranking
+    # test|ranking|team_list|problem_values|competition_status|matrix|final_ranking|message
     last_seen: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     text_scale: Mapped[int] = mapped_column(Integer, default=3)  # 1=minimo … 7=massimo
     # Schermo interno (es. sala dello staff), scelto dalla regia: ignora l'oscuramento e mostra

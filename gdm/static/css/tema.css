@@ -69,6 +69,11 @@ body {
 /* --- Titoli di pagina --- */
 :root .titolo-pagina { font-size: 1.5rem; line-height: 2rem; font-weight: 650; letter-spacing: -.015em; }
 
+/* --- Testo grigio chiaro (suggerimenti tra parentesi, numeri, elenchi vuoti) ---
+   Il gray-400 di Tailwind (#9ca3af) sul bianco ha contrasto 2,5:1, poco leggibile: qui 4,3:1, sempre più
+   chiaro del gray-500. Solo nel tema chiaro (scuro.css ha la sua regola, più specifica). */
+:root .text-gray-400 { color: #737a86; }
+
 /* --- Barra superiore --- */
 :root .barra { background-color: #1e293b; border-bottom: 1px solid #0f172a; }
 :root .barra-link { color: #cbd5e1; }

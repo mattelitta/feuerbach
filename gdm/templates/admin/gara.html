@@ -8,7 +8,10 @@
     <h1 class="titolo-pagina">{{ comp.name }}</h1>
     {% if comp.date %}<span class="text-gray-500 text-sm">{{ comp.date }}</span>{% endif %}
   </div>
-  <a href="/admin/" class="text-sm text-gray-500 hover:underline">← Tutte le gare</a>
+  <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+    <a href="/admin/backup/esporta/{{ comp.id }}" class="text-sm text-gray-500 hover:underline">Esporta la gara</a>
+    <a href="/admin/" class="text-sm text-gray-500 hover:underline">← Tutte le gare</a>
+  </div>
 </div>
 
 <!-- Controlli stato: a sinistra i comandi della fase attuale, a destra gli interruttori -->

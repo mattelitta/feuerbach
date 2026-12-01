@@ -1,6 +1,20 @@
 """Formattazione di tempi e durate per i template (registrata come globali Jinja)."""
 from datetime import datetime
 
+from gdm.paths import ROOT_DIR
+
+
+def _versione() -> str:
+    try:
+        return (ROOT_DIR / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+# Aggiunta agli indirizzi di CSS e script ("?v=1.4.0"): dopo un aggiornamento del programma i browser di
+# tablet e display li scaricano di nuovo invece di usare quelli vecchi che hanno in memoria.
+VERSIONE = _versione()
+
 
 def mmss(seconds: float) -> str:
     s = int(max(0, seconds))
@@ -37,4 +51,4 @@ def etichetta_stato(status: str) -> str:
 
 def registra(templates):
     templates.env.globals.update(mmss=mmss, durata=durata, ora_locale=ora_locale, data_ora_locale=data_ora_locale,
-                                 etichetta_stato=etichetta_stato)
+                                 etichetta_stato=etichetta_stato, ver=VERSIONE)

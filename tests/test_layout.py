@@ -5,7 +5,7 @@ browser (Playwright con Chromium, requirements-dev.txt): se manca, il gruppo vie
 completa: impiega un paio di minuti."""
 import re
 
-from _util import BASE, check, db, finish, req, skip
+from _util import APP, BASE, check, db, finish, req, skip
 
 try:
     from playwright.sync_api import Error as PlaywrightError, sync_playwright
@@ -14,7 +14,7 @@ except ImportError:
     finish()
 
 LARGHEZZE = (375, 768, 1280)
-VISTE = ["test", "ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking"]
+VISTE = ["test", "ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking", "message"]
 VISTE_ADMIN = ["ranking", "problem_values", "competition_status", "matrix"]
 
 # Riceve il selettore della parte da controllare (null = la pagina intera) e ritorna i problemi trovati.
@@ -91,6 +91,8 @@ for numero in range(5, 31):
     db("INSERT INTO teams (competition_id, number, name, city, is_guest) VALUES (1, ?, ?, 'Città', 0)",
        (numero, f"Liceo Scientifico {numero}"))
 req("/regia/1/display/aggiungi", {"name": "Proiettore"})
+req("/regia/1/messaggio", {"titolo": "Premiazione nell'aula magna dell'Istituto Superiore Galileo Galilei",
+                           "testo": "Si riprende alle 15:30.\nLe squadre sono pregate di restare ai loro tavoli."})
 DISPLAY = db("SELECT id FROM displays WHERE competition_id=1")[0][0]
 errori_js = []
 
@@ -144,9 +146,9 @@ try:
 
         stato = "prima dell'inizio"
         for url in ["/accesso", "/admin", "/admin/crea", "/admin/archivio", "/admin/gara/1", "/admin/gara/1/modifica",
-                    "/inserimento/1", "/inserimento/1/consegne", "/regia/1", "/display", "/display/1"]:
+                    "/inserimento/1", "/inserimento/1/consegne", "/regia/1", "/display", "/display/1", "/admin/backup"]:
             verifica(normali, stato, url)
-        verifica_display(normali, stato, ["test", "ranking", "team_list"])
+        verifica_display(normali, stato, ["test", "ranking", "team_list", "message"])
         verifica_finestra(finestre, stato, "/admin/gara/1", "di avvio", "document.getElementById('dialogo-avvio').showModal()",
                           "#dialogo-avvio", "#dialogo-avvio")
         verifica_finestra(finestre, stato, "/admin/gara/1", "di conferma",
@@ -181,8 +183,12 @@ try:
         for _ in range(3):
             req("/regia/1/rivela", {})
         for url in ["/admin", "/admin/archivio", "/admin/gara/1", "/inserimento/1/consegne", "/regia/1",
-                    "/admin/gara/1/vista/ranking"]:
+                    "/admin/gara/1/vista/ranking", "/admin/backup"]:
             verifica(normali, stato, url)
+        # Pagina delle scelte dell'importazione: ripristino del backup definitivo (conflitto con la gara presente).
+        definitivo = next(p for p in (APP / "dati" / "backup" / "gare").glob("*.db"))
+        scelte = req("/admin/backup/ripristina", {"f": f"gare/{definitivo.name}"})[1].get("location", "")
+        verifica(normali, stato, scelte, "importazione: scelte con un conflitto")
         verifica_display(normali, stato, ["ranking", "final_ranking"])
         browser.close()
 except PlaywrightError as e:

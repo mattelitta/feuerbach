@@ -138,8 +138,9 @@
 {% endif %}
 
 {# Le gare archiviate (da sole 24 ore dopo la fine, o dall'Admin) stanno in una pagina a parte. #}
-<div class="mt-6 pt-4 border-t text-sm">
+<div class="mt-6 pt-4 border-t text-sm flex flex-wrap gap-x-6 gap-y-2">
   <a href="/admin/archivio" class="text-gray-600 hover:underline">Archivio{% if archiviate %} ({{ archiviate }} {{ 'gara' if archiviate == 1 else 'gare' }}){% else %} (vuoto){% endif %}</a>
+  <a href="/admin/backup" class="text-gray-600 hover:underline">Backup, esportazione e importazione</a>
 </div>
 
 {# Una gara alla volta: dopo la risposta compare l'eventuale successiva. #}

@@ -7,7 +7,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <script src="/static/vendor/tailwind.js"></script>
+  <script src="/static/vendor/tailwind.js?v={{ ver }}"></script>
   <style>
     /* Carattere Inter (incluso nel programma) con cifre a larghezza fissa: tempi e punteggi allineati
        e fermi quando cambiano. Le pagine di lavoro lo prendono da tema.css, che qui non si carica. */
@@ -62,6 +62,20 @@
     .tag-ospite { color: var(--c-ospite); font-size: .6em; font-weight: 600; letter-spacing: .08em;
                   text-transform: uppercase; margin-left: .4em; }
     .titolo-vista { color: var(--c-titolo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    /* Vista di prova: dati dello schermo in riquadri leggibili da lontano. */
+    .griglia-test { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem;
+                    width: 100%; max-width: 64rem; text-align: left; }
+    @media (max-width: 640px) { .griglia-test { grid-template-columns: minmax(0, 1fr); gap: 1rem; } }
+    .voce-test { border-left: 4px solid var(--c-accento-linea); padding: .25rem 0 .25rem 1rem; min-width: 0; }
+    .voce-test.test-interno { border-left-color: #f59e0b; }
+    .valore-test { color: var(--c-orologio); font-size: min(2.25rem, 7vw); font-weight: 650; line-height: 1.2;
+                   overflow-wrap: anywhere; margin-top: .15rem; }
+    .nota-test { color: var(--c-titolo); font-size: min(1rem, 3.5vw); margin-top: .2rem; }
+    /* Vista "Messaggio": titolo grande e dettagli (a capo come scritti dalla regia), mai oltre lo schermo. */
+    .messaggio-titolo { color: var(--c-orologio); font-weight: 700; line-height: 1.1; letter-spacing: -.015em;
+                        max-width: 90%; overflow-wrap: anywhere; text-wrap: balance; }
+    .messaggio-testo { color: var(--c-titolo); line-height: 1.35; max-width: 80%; white-space: pre-line;
+                       overflow-wrap: anywhere; }
     .bar-fill { transition: width 0.8s ease; }
     @keyframes fadeSlideIn {
       from { opacity: 0; transform: translateY(-12px); }
@@ -192,6 +206,7 @@ function render() {
     case 'competition_status':main.innerHTML = renderCompStatus(); break;
     case 'matrix':            main.innerHTML = renderMatrix(); break;
     case 'final_ranking':     main.innerHTML = renderFinalRanking(); break;
+    case 'message':           main.innerHTML = renderMessage(); break;
     default: main.innerHTML = `<div class="flex items-center justify-center h-full text-slate-500">Vista: ${state.view}</div>`;
   }
 }
@@ -204,16 +219,49 @@ function renderInPlace() {
     case 'competition_status':document.getElementById('main-content').innerHTML = renderCompStatus(); break;
     case 'matrix':            document.getElementById('main-content').innerHTML = renderMatrix(); break;
     case 'final_ranking':     document.getElementById('main-content').innerHTML = renderFinalRanking(); break;
+    case 'message':           document.getElementById('main-content').innerHTML = renderMessage(); break;
   }
 }
 
-// --- TEST ---
+// Testo scritto da regia o admin, inserito nell'HTML: va sempre "disinnescato".
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+// --- TEST: per riconoscere lo schermo e controllarne il collegamento (nome, indirizzi, tipo, accesso) ---
 function renderTest() {
-  return `<div class="flex flex-col items-center justify-center h-full gap-5">
-    <img src="/static/favicon.svg" alt="" style="width:6rem;height:6rem">
-    <div class="text-6xl font-bold text-slate-200">{{ titolo }}</div>
-    <div class="etichetta" style="font-size:1rem">Schermo di prova</div>
-    <div class="font-mono text-2xl text-slate-500">${location.hostname}</div>
+  const s = state.schermo || {};
+  const voce = (etichetta, valore, nota = '', classe = '') => `<div class="voce-test ${classe}">
+      <div class="etichetta" style="font-size:min(1rem, 3.2vw)">${etichetta}</div>
+      <div class="valore-test">${valore}</div>
+      ${nota ? `<div class="nota-test">${nota}</div>` : ''}
+    </div>`;
+  return `<div class="flex flex-col items-center justify-center h-full gap-6 px-8 py-6 text-center">
+    <img src="/static/favicon.svg" alt="" style="width:4.5rem;height:4.5rem">
+    <div class="etichetta" style="font-size:min(1.1rem, 3.5vw)">Schermo di prova</div>
+    <div class="messaggio-titolo" style="font-size:min(4.5rem, 10vw)">${escapeHtml(s.nome || '')}</div>
+    <div class="griglia-test">
+      ${voce('Indirizzo di questo schermo', `<span class="tabular-nums">${escapeHtml(s.ip || '')}</span>`)}
+      ${voce('Collegato al server', `<span class="tabular-nums">${escapeHtml(location.host)}</span>`)}
+      ${s.interno
+        ? voce('Tipo di schermo', 'Interno', 'Ignora l\'oscuramento: classifica e punteggi sempre visibili', 'test-interno')
+        : voce('Tipo di schermo', 'Pubblico', 'Durante l\'oscuramento la classifica resta nascosta')}
+      ${voce('Accesso', escapeHtml(s.accesso || ''), escapeHtml(s.accesso_dettaglio ? s.accesso_dettaglio[0].toUpperCase() + s.accesso_dettaglio.slice(1) : ''))}
+    </div>
+  </div>`;
+}
+
+// --- MESSAGGIO: testo della regia, in grande al centro (anche durante l'oscuramento: non rivela punteggi) ---
+// La dimensione segue la scala del testo del display, ma non supera la larghezza dello schermo.
+const MESSAGGIO_REM = { 1: 3, 2: 3.75, 3: 4.5, 4: 5.5, 5: 6.5, 6: 7.5, 7: 8.5 };
+function renderMessage() {
+  const titolo = state.message_title || (state.message_text ? '' : state.comp_name);
+  const testo = state.message_text || (state.message_title ? '' : state.comp_date);
+  const rem = MESSAGGIO_REM[state.text_scale || 3];
+  return `<div class="flex flex-col items-center justify-center h-full text-center px-8 gap-8">
+    <img src="/static/favicon.svg" alt="" style="width:4.5rem;height:4.5rem">
+    ${titolo ? `<div class="messaggio-titolo" style="font-size:min(${rem}rem, 11vw)">${escapeHtml(titolo)}</div>` : ''}
+    ${testo ? `<div class="messaggio-testo" style="font-size:min(${(rem * 0.42).toFixed(2)}rem, 5.5vw)">${escapeHtml(testo)}</div>` : ''}
   </div>`;
 }
 

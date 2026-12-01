@@ -1,7 +1,7 @@
 """Esegue i test su una copia temporanea del progetto (il gare.db vero non viene toccato).
 
     py tests/run.py              suite rapida (uso quotidiano, meno di un minuto)
-    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti, impaginazione)
+    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti, backup, impaginazione)
     py tests/run.py -v           mostra il dettaglio di ogni controllo
     py tests/run.py -k crash     solo i gruppi il cui nome o file contiene "crash" (anche tra i lenti)
 
@@ -39,6 +39,7 @@ TESTS = [
     ("Fine automatica allo scadere", "tests/test_fine_auto.py", True, True),
     ("Oscuramento e scadenze", "tests/test_oscuramento.py", True, True),
     ("Pagine admin e inserimento", "tests/test_admin.py", True, True),
+    ("Backup ed esportazione", "tests/test_backup.py", True, False),  # solo nella suite completa
     ("Parametri di gara", "tests/test_parametri.py", True, True),
     ("Avanzamenti del tempo", "tests/test_avanzamenti.py", False, True),
     ("Crash e avanzamento manuale", "tests/test_crash.py", False, False),
@@ -101,6 +102,7 @@ def compile_all(app: Path) -> list[str]:
 def fresh_database(app: Path):
     for f in (app / "dati").glob("gare*.db"):
         f.unlink()
+    shutil.rmtree(app / "dati" / "backup", ignore_errors=True)  # anche i backup: ogni gruppo parte pulito
     subprocess.run([sys.executable, "tests/setup_test.py"], cwd=app, capture_output=True, check=True)
 
 

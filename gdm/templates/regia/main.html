@@ -55,7 +55,8 @@
   'problem_values': 'Valori problemi',
   'competition_status': 'Stato gara',
   'matrix': 'Matrice',
-  'final_ranking': 'Classifica finale'
+  'final_ranking': 'Classifica finale',
+  'message': 'Messaggio'
 } %}
 {% set view_colors = {
   'test': 'bg-gray-100 text-gray-600',
@@ -64,7 +65,8 @@
   'problem_values': 'bg-yellow-100 text-yellow-700',
   'competition_status': 'bg-green-100 text-green-700',
   'matrix': 'bg-orange-100 text-orange-700',
-  'final_ranking': 'bg-purple-100 text-purple-700'
+  'final_ranking': 'bg-purple-100 text-purple-700',
+  'message': 'bg-gray-200 text-gray-700'
 } %}
 <div class="bg-white rounded-lg border p-4 mb-4">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -189,6 +191,33 @@
   {% else %}
   <p class="text-gray-400 text-sm">Nessun display aggiunto. Usa il form sopra per aggiungerne uno.</p>
   {% endif %}
+</div>
+
+<!-- Messaggio per i display (vista "Messaggio") -->
+<div id="messaggio" class="bg-white rounded-lg border p-4 mb-4 scroll-mt-4">
+  <h2 class="font-semibold mb-1">Messaggio per i display</h2>
+  <p class="text-sm text-gray-500 mb-3">Compare sui display impostati sulla vista "Messaggio" (anche tra le viste
+    alternate). Per esempio: "Pausa", "La gara inizia alle 10:00", "Premiazione in aula magna".</p>
+  <form method="post" action="/regia/{{ comp.id }}/messaggio" class="space-y-3">
+    <div>
+      <label class="block text-sm font-medium mb-1" for="messaggio-titolo">Messaggio <span class="text-gray-400 font-normal">(in grande)</span></label>
+      <input id="messaggio-titolo" name="titolo" maxlength="{{ messaggio_max[0] }}" value="{{ comp.message_title or '' }}"
+             placeholder="Pausa" class="w-full border rounded px-3 py-2">
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="messaggio-testo">Dettagli <span class="text-gray-400 font-normal">(facoltativi, più piccoli; si può andare a capo)</span></label>
+      <textarea id="messaggio-testo" name="testo" rows="3" maxlength="{{ messaggio_max[1] }}" placeholder="Si riprende alle 15:30"
+                class="w-full border rounded px-3 py-2">{{ comp.message_text or '' }}</textarea>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primario">Salva il messaggio</button>
+      {% if displays|rejectattr('internal')|list %}
+      <button name="mostra" value="pubblici" class="btn btn-secondario"
+              title="Mette la vista Messaggio su tutti i display non interni (ferma le viste alternate); gli schermi interni restano come sono">Salva e mostra sui display pubblici</button>
+      {% endif %}
+    </div>
+    <p class="text-xs text-gray-500">Senza messaggio, la vista mostra il nome della gara.</p>
+  </form>
 </div>
 
 <!-- Indirizzo da aprire sugli schermi -->

@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 from urllib.parse import quote
 
@@ -8,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from gdm import auth
+from gdm import backup
 from gdm import formato
 from gdm import firma
 from gdm import tempo
@@ -18,6 +20,16 @@ from gdm.paths import TEMPLATES_DIR
 
 router = APIRouter()
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
+log = logging.getLogger(__name__)
+
+
+def _backup_definitivo(comp):
+    """Backup definitivo della gara (fine, classifica finale, archiviazione): un errore non blocca l'azione,
+    e il ciclo dei backup automatici riprova."""
+    try:
+        backup.backup_finale(comp)
+    except Exception:
+        log.exception("Backup definitivo della gara %s non riuscito", comp.id)
 
 
 formato.registra(templates)
@@ -357,6 +369,12 @@ async def admin_elimina(request: Request, comp_id: int, db: Session = Depends(ge
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
+    try:
+        backup.copia_prima_di(comp, "eliminata")  # una copia resta tra i backup delle gare eliminate
+    except Exception:
+        log.exception("Copia della gara %s prima dell'eliminazione non riuscita", comp_id)
+        return _torna_alla_gara(comp_id, errore="Non è stato possibile salvare una copia della gara, "
+                                "quindi non è stata eliminata. Controllare lo spazio sul disco.")
     db.delete(comp)
     db.commit()
     return RedirectResponse("/admin/", status_code=303)
@@ -532,6 +550,7 @@ async def admin_termina(request: Request, comp_id: int, db: Session = Depends(ge
     tempo.end(comp)  # anche la classifica si oscura (poi si può mostrare a mano)
     db.commit()
     state_cache.invalidate(comp_id)
+    _backup_definitivo(comp)
     return RedirectResponse(f"/admin/gara/{comp_id}", status_code=303)
 
 
@@ -731,6 +750,7 @@ async def admin_calcola_finale(request: Request, comp_id: int, db: Session = Dep
     comp.revealed_positions = 0  # l'ordine può essere cambiato: la rivelazione riparte da capo
     db.commit()
     state_cache.invalidate(comp_id)
+    _backup_definitivo(comp)  # sovrascrive quello fatto alla fine della gara
     esito = "Classifica finale ricalcolata." if ricalcolo else "Classifica finale calcolata."
     if rivelazione_azzerata:
         esito += " La rivelazione ripartirà dall'inizio."
@@ -769,6 +789,11 @@ async def admin_archivio(
     comp.archived_manual = archiviata == "1"
     db.commit()
     state_cache.invalidate(comp_id)
+    if comp.archived_manual:
+        try:
+            backup.archiviata(comp)  # backup definitivo aggiornato, via i backup fatti durante la gara
+        except Exception:
+            log.exception("Backup all'archiviazione della gara %s non riuscito", comp_id)
     if torna == "archivio":
         return RedirectResponse("/admin/archivio", status_code=303)
     return _torna_alla_gara(comp_id, esito=(

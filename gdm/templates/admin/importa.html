@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Importa gare — Gare di Mate{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex items-center justify-between mb-2">
+    <h1 class="titolo-pagina">Importa gare</h1>
+    <a href="/admin/backup" class="text-sm text-gray-500 hover:underline">← Backup</a>
+  </div>
+  <p class="text-sm text-gray-500 mb-4">
+    {% if creato %}File creato il {{ creato }}{% if meta.versione_app %} con la versione {{ meta.versione_app }}{% endif %}. {% endif %}
+    {{ gare|length }} {{ 'gara' if gare|length == 1 else 'gare' }} nel file.
+  </p>
+  {% if request.query_params.get('errore') %}
+  <div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4">{{ request.query_params.get('errore') }}</div>
+  {% endif %}
+
+  <form method="post" action="/admin/backup/importa/{{ codice }}" class="space-y-4">
+    {% for g in gare %}
+    <div class="bg-white rounded-lg border p-5">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
+        <span class="font-semibold text-lg">{{ g.name }}</span>
+        {% if g.date %}<span class="text-sm text-gray-500">{{ g.date }}</span>{% endif %}
+        <span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">{{ etichetta_stato(g.status) }}</span>
+      </div>
+      <p class="text-sm text-gray-600 mb-3">
+        {{ g.squadre }} squadre, {{ g.problemi }} problemi, {{ g.consegne }} consegne{% if g.ultima_modifica %};
+        ultima modifica {{ g.ultima_modifica }}{% endif %}.
+        {% if g.status == 'running' %}Era in corso al minuto {{ mmss(g.tempo_di_gara) }}: viene importata in pausa a quel
+        minuto, per ripartire si preme Riprendi.{% elif g.status == 'paused' %}In pausa al minuto {{ mmss(g.tempo_di_gara) }}.{% endif %}
+      </p>
+
+      {% if g.conflitto_id %}
+      <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-3 text-sm">
+        <p class="font-medium mb-2">Questa gara è già presente (stesso codice): scegliere quale versione tenere.</p>
+        <table class="text-sm">
+          <thead><tr class="text-xs text-gray-500"><th></th><th class="text-left font-medium px-3">Nel file</th><th class="text-left font-medium px-3">Già presente</th></tr></thead>
+          <tbody>
+            <tr><td class="text-gray-500 pr-2">Stato</td><td class="px-3">{{ etichetta_stato(g.status) }}</td><td class="px-3">{{ etichetta_stato(g.conflitto_stato) }}</td></tr>
+            <tr><td class="text-gray-500 pr-2">Consegne</td><td class="px-3 tabular-nums">{{ g.consegne }}</td><td class="px-3 tabular-nums">{{ g.conflitto_consegne }}</td></tr>
+            <tr><td class="text-gray-500 pr-2">Ultima modifica</td><td class="px-3 tabular-nums">{{ g.ultima_modifica or '—' }}</td><td class="px-3 tabular-nums">{{ g.conflitto_modifica or '—' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="space-y-2 text-sm">
+        <label class="flex items-start gap-2 {% if g.conflitto_stato == 'running' %}text-gray-400{% else %}cursor-pointer{% endif %}">
+          <input type="radio" name="gara-{{ g.id }}" value="sostituisci" required class="mt-1"
+                 {% if g.conflitto_stato == 'running' %}disabled{% endif %}>
+          <span><strong>Sostituisci quella presente</strong> con quella del file.
+            {% if g.conflitto_stato == 'running' %}Non si può: la gara presente è in corso (metterla prima in pausa).
+            {% else %}Prima viene salvata una copia di quella presente; i suoi display restano collegati.{% endif %}</span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer">
+          <input type="radio" name="gara-{{ g.id }}" value="entrambe" required class="mt-1">
+          <span><strong>Tieni entrambe</strong>: quella del file diventa una gara a sé, «{{ g.name }} (importata)».</span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer">
+          <input type="radio" name="gara-{{ g.id }}" value="salta" required class="mt-1">
+          <span><strong>Salta</strong>: non importarla.</span>
+        </label>
+      </div>
+      {% else %}
+      {% if g.doppione_id %}
+      <p class="text-sm text-gray-600 bg-gray-50 border rounded-lg p-3 mb-3">C'è già una gara con lo stesso nome e la stessa
+        data, ma è una gara diversa (creata o copiata a parte): questa viene importata come gara nuova.</p>
+      {% endif %}
+      <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="gara-{{ g.id }}" value="importa" checked> <strong>Importa</strong>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="gara-{{ g.id }}" value="salta"> Salta
+        </label>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="flex gap-3">
+      <button class="btn btn-primario">Importa</button>
+      <button form="annulla" class="btn btn-secondario">Annulla</button>
+    </div>
+  </form>
+  <form id="annulla" method="post" action="/admin/backup/importa/{{ codice }}/annulla"></form>
+</div>
+{% endblock %}
