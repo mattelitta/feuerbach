@@ -219,7 +219,7 @@ function render() {
     case 'matrix':            main.innerHTML = renderMatrix(); break;
     case 'final_ranking':     main.innerHTML = renderFinalRanking(); break;
     case 'message':           main.innerHTML = renderMessage(); break;
-    default: main.innerHTML = `<div class="flex items-center justify-center h-full text-slate-500">Vista: ${state.view}</div>`;
+    default: main.innerHTML = `<div class="flex items-center justify-center h-full text-slate-500">Vista: ${escapeHtml(state.view)}</div>`;
   }
 }
 
@@ -242,7 +242,8 @@ function logoGrande(rem, classi = '') {
                style="height:${rem}rem">`;
 }
 
-// Testo scritto da regia o admin, inserito nell'HTML: va sempre "disinnescato".
+// Testo scritto da regia o admin (anche nomi di squadre, città e problemi, che possono arrivare da elenchi
+// incollati o da file importati), inserito nell'HTML: va sempre "disinnescato".
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 }
@@ -363,8 +364,8 @@ function schermataPrimaDellInizio() {
     elenco += `<div style="${zebra}break-inside:avoid;display:flex;align-items:baseline;gap:0.6em;
                           padding:${fs * 0.3}px 0.6em;border-radius:0.25rem;font-size:${s.nameFs}">
       <span style="color:var(--c-sub);font-weight:600;min-width:1.6em;text-align:right">${String(t.number).padStart(2, '0')}</span>
-      <span class="${t.is_guest ? 'ospite' : 'text-slate-200'}" style="font-weight:600">${t.name}</span>
-      <span style="color:var(--c-sub);font-size:0.8em">${t.city || ''}</span>
+      <span class="${t.is_guest ? 'ospite' : 'text-slate-200'}" style="font-weight:600">${escapeHtml(t.name)}</span>
+      <span style="color:var(--c-sub);font-size:0.8em">${escapeHtml(t.city)}</span>
       ${t.is_guest ? '<span class="tag-ospite">Ospite</span>' : ''}
     </div>`;
   });
@@ -411,8 +412,8 @@ function renderRanking() {
     const barColor = isGuest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
     const guestTag = isGuest ? '<span class="tag-ospite">Ospite</span>' : '';
     html += rigaBarra({
-      label: { text: t.name + guestTag, color: isGuest ? 'ospite' : 'text-slate-200' },
-      sublabel: t.city,
+      label: { text: escapeHtml(t.name) + guestTag, color: isGuest ? 'ospite' : 'text-slate-200' },
+      sublabel: escapeHtml(t.city),
       rank: isGuest ? '—' : i + 1,
       barColor, pct,
       value: Math.round(t.total),
@@ -437,8 +438,8 @@ function renderTeamList() {
     const pct = Math.max(2, (t.total / maxScore) * 100);
     const barColor = t.is_guest ? 'var(--c-barra-ospite)' : 'var(--c-barra)';
     html += rigaBarra({
-      label: { text: t.name + (t.is_guest ? '<span class="tag-ospite">Ospite</span>' : ''), color: t.is_guest ? 'ospite' : 'text-slate-200' },
-      sublabel: t.city,
+      label: { text: escapeHtml(t.name) + (t.is_guest ? '<span class="tag-ospite">Ospite</span>' : ''), color: t.is_guest ? 'ospite' : 'text-slate-200' },
+      sublabel: escapeHtml(t.city),
       rank: String(t.number).padStart(2, '0'),
       barColor, pct,
       value: Math.round(t.total),
@@ -461,7 +462,7 @@ function renderProblemValues() {
   probs.forEach((p, i) => {
     const pct = Math.max(2, (p.value / maxVal) * 100);
     html += rigaBarra({
-      label: { text: p.name, color: 'text-slate-200' },
+      label: { text: escapeHtml(p.name), color: 'text-slate-200' },
       sublabel: '',
       rank: String(p.number).padStart(2, '0'),
       barColor: 'var(--c-barra-valore)',
@@ -519,8 +520,8 @@ function renderCompStatus() {
         <div class="flex items-baseline justify-between gap-4">
           <span>
             <span class="text-slate-400 mr-1" style="font-size:${s.nameFs}">${String(t.number).padStart(2,'0')}</span>
-            <span style="font-size:${s.nameFs}">${t.name}</span>
-            <span class="text-slate-400 font-normal ml-1" style="font-size:${s.nameFs}">${t.city}</span>
+            <span style="font-size:${s.nameFs}">${escapeHtml(t.name)}</span>
+            <span class="text-slate-400 font-normal ml-1" style="font-size:${s.nameFs}">${escapeHtml(t.city)}</span>
           </span>
           <span class="font-bold text-slate-100" style="font-size:${s.nameFs}">${Math.round(t.total)}</span>
         </div>
@@ -663,8 +664,8 @@ function renderFinalRanking() {
       html += `<div class="flex items-center gap-4 bg-slate-700 rounded-xl px-6 py-4 ${gapBefore} ${animClass}" style="${bordo}">
         <span class="text-4xl font-bold ${podio ? '' : 'text-slate-300'} w-12 text-right" style="${podio ? 'color:' + podio : ''}">${pos}</span>
         <div class="flex-1">
-          <div class="font-bold text-xl text-slate-100">${t.name}</div>
-          <div class="text-slate-400 text-sm">${t.city}</div>
+          <div class="font-bold text-xl text-slate-100">${escapeHtml(t.name)}</div>
+          <div class="text-slate-400 text-sm">${escapeHtml(t.city)}</div>
         </div>
         <span class="text-2xl font-bold text-slate-200">${Math.round(t.total)}</span>
         ${isQualified ? '<span class="etichetta ml-2" style="color:var(--c-accento)">Qualificata</span>' : ''}
@@ -680,8 +681,8 @@ function renderFinalRanking() {
       html += `<div class="flex items-center gap-4 bg-slate-800 rounded-xl px-6 py-3 opacity-60">
         <span class="text-2xl font-bold ospite w-12 text-right">—</span>
         <div class="flex-1">
-          <div class="font-semibold ospite">${t.name} <span class="tag-ospite">Ospite</span></div>
-          <div class="text-slate-400 text-sm">${t.city}</div>
+          <div class="font-semibold ospite">${escapeHtml(t.name)} <span class="tag-ospite">Ospite</span></div>
+          <div class="text-slate-400 text-sm">${escapeHtml(t.city)}</div>
         </div>
         <span class="text-xl font-bold text-slate-400">${Math.round(t.total)}</span>
       </div>`;

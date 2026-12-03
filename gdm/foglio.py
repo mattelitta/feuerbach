@@ -4,7 +4,8 @@ Ogni tabella è (nome, intestazioni, righe); i valori sono testo, interi, decima
 - xlsx: un foglio per tabella, intestazione in grassetto e bloccata in alto, colonne larghe quanto serve.
   Il testo è sempre testo (celle "inlineStr"): un nome che comincia con "=" non diventa una formula.
 - csv: per Excel in italiano, cioè separatore ";" e UTF-8 con BOM (altrimenti accenti e "à" si rompono).
-  Un testo che comincia con = + - @ prende un apostrofo davanti, così Excel non lo esegue come formula.
+  Un testo che comincia con = + - @ (o con tabulazione o a capo) prende un apostrofo davanti, così Excel non lo
+  esegue come formula.
 """
 import csv
 import io
@@ -127,7 +128,8 @@ def xlsx(tabelle: list[Tabella]) -> bytes:
 def _sicuro(valore):
     if isinstance(valore, bool):
         return "sì" if valore else "no"
-    if isinstance(valore, str) and valore[:1] in ("=", "+", "-", "@"):
+    # anche tabulazione e a capo: Excel li salta e leggerebbe la formula che segue
+    if isinstance(valore, str) and valore[:1] in ("=", "+", "-", "@", "\t", "\r", "\n"):
         return "'" + valore
     return "" if valore is None else valore
 

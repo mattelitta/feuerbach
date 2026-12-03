@@ -168,13 +168,14 @@ def account_attivo(db, account: Account) -> bool:
 def autentica(db, username: str, password: str) -> Account | None:
     """L'account con questo nome utente e questa password, se può entrare adesso."""
     a = db.query(Account).filter(Account.username == username.strip().lower()).first()
-    if a is None:
-        _hash(password, "00" * 16)  # stesso tempo di risposta di un nome esistente
+    # Sempre un solo calcolo della password, qualunque sia l'account (o se non esiste): dal tempo di risposta
+    # non si capisce quali nomi utente esistono né di che tipo sono.
+    if a is not None and a.kind == KIND_ADMIN and a.password_hash is not None:
+        return a if hmac.compare_digest(_hash(password, a.password_salt), a.password_hash) else None
+    _hash(password, "00" * 16)
+    if a is None or a.kind == KIND_ADMIN:
         return None
-    if a.kind == KIND_ADMIN:
-        ok = a.password_hash is not None and hmac.compare_digest(_hash(password, a.password_salt), a.password_hash)
-    else:
-        ok = bool(a.password_plain) and hmac.compare_digest(password.encode(), a.password_plain.encode())
+    ok = bool(a.password_plain) and hmac.compare_digest(password.encode(), a.password_plain.encode())
     return a if ok and account_attivo(db, a) else None
 
 

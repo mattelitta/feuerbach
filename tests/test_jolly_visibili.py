@@ -45,6 +45,7 @@ req("/admin/gara/1/modifica", campi)
 # --- jolly nascosti fino alla chiusura (gara di prova: jolly entro il minuto 5) ---
 req("/regia/1/display/aggiungi", {"name": "Schermo"})
 schermo = db("SELECT id FROM displays WHERE competition_id=1")[0][0]
+req(f"/regia/1/display/{schermo}/vista", {"view": "matrix"})  # la griglia mostra i jolly (e ne riceve i dati)
 pid, risposta = db("SELECT id, answer FROM problems WHERE competition_id=1 AND number=3")[0]
 req("/admin/gara/1/avvia", {})
 req("/inserimento/1/jolly", {"team_number": "02", "problem_number": "03"})
@@ -83,6 +84,7 @@ req(f"/admin/gara/{nuova}/squadre/aggiungi", {"number": "1", "name": "A"})
 req(f"/admin/gara/{nuova}/problemi/aggiungi", {"number": "1", "name": "P", "answer": "0001"})
 req(f"/regia/{nuova}/display/aggiungi", {"name": "Schermo"})
 schermo = db(f"SELECT id FROM displays WHERE competition_id={nuova}")[0][0]
+req(f"/regia/{nuova}/display/{schermo}/vista", {"view": "matrix"})
 pid_n = db(f"SELECT id FROM problems WHERE competition_id={nuova}")[0][0]
 req(f"/admin/gara/{nuova}/avvia", {})
 req(f"/inserimento/{nuova}/jolly", {"team_number": "01", "problem_number": "01"})

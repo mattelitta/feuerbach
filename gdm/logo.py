@@ -10,6 +10,7 @@ from io import BytesIO
 
 MAX_BYTES = 5 * 1024 * 1024
 LATO_MAX = 1200
+TIPI = ("image/png", "image/svg+xml")  # gli unici che prepara() salva: un altro tipo (es. da un file importato) non si serve
 
 
 class LogoNonValido(Exception):

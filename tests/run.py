@@ -40,6 +40,7 @@ TESTS = [
     ("Esportazione PDF", "tests/test_pdf.py", True, True),
     ("Dati in Excel e CSV", "tests/test_dati.py", True, True),
     ("Sicurezza in rete", "tests/test_sicurezza.py", True, False),  # solo nella suite completa
+    ("Attacchi simulati", "tests/test_attacchi.py", True, True),
     ("Fine automatica allo scadere", "tests/test_fine_auto.py", True, True),
     ("Oscuramento e scadenze", "tests/test_oscuramento.py", True, True),
     ("Pagine admin e inserimento", "tests/test_admin.py", True, True),

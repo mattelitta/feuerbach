@@ -174,14 +174,29 @@ Gare di Mate protegge la gara anche da chi è collegato alla stessa rete e conos
 - senza la password non si apre nulla, e un dispositivo scollegato dall'Admin non rientra;
 - Admin e Regia rispondono solo al computer server;
 - ciò che i display non mostrano non viene nemmeno inviato: con l'oscuramento nessun punteggio, e
-  della classifica finale solo le posizioni già svelate;
-- moduli inviati da altri siti, pagine incorporate in altri siti e nomi di server falsi sono rifiutati.
+  della classifica finale solo le posizioni già svelate. Il display pubblico (l'unico che aprono gli
+  account di gara) riceve solo i dati della vista che sta mostrando: per esempio con la classifica i
+  punti totali, ma non il risultato di ogni squadra su ogni problema;
+- moduli inviati da altri siti, pagine incorporate in altri siti e nomi di server falsi sono rifiutati;
+- gli altri dispositivi possono inviare solo richieste piccole (le risposte, l'accesso): una richiesta
+  enorme viene rifiutata prima di essere letta, così nessuno può esaurire la memoria del server;
+- nomi di squadre, città e problemi sono mostrati sempre come testo, anche se contengono codice
+  (per esempio arrivando da un elenco incollato o da un file importato);
+- un file da importare può arrivare da chiunque: vengono rifiutati i file che contengono codice che
+  il database eseguirebbe (viste, trigger, colonne calcolate), e dal file si importano solo account
+  del display pubblico e delle squadre (mai un account con accesso completo) e solo loghi in formato
+  immagine;
+- i file CSV non contengono formule: un testo che comincia con `=`, `+`, `-`, `@`, una tabulazione o
+  un a capo prende un apostrofo davanti.
 
 Limiti da conoscere:
 
 - chi è sulla stessa rete può sempre **disturbarla** (per esempio disturbando il Wi-Fi o
   sovraccaricando il server): nessun programma lo impedisce. Il computer server continua comunque
-  a funzionare, e da lì si possono inserire le consegne;
+  a funzionare, e da lì si possono inserire le consegne. Anche il blocco degli accessi dopo molti
+  tentativi errati da più indirizzi si può provocare di proposito: i dispositivi già collegati
+  continuano a lavorare, ma per un minuto nessuno riesce a entrare; conviene quindi far entrare
+  display e squadre prima dell'inizio;
 - l'avviso del certificato si accetta "sulla fiducia": chi controlla attivamente la rete potrebbe
   presentare un proprio certificato al suo posto. Il confronto dell'impronta (vedi sopra) svela il
   trucco; accettare l'avviso solo al primo collegamento, e insospettirsi se ricompare senza che sia

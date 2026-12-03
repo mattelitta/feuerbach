@@ -38,8 +38,11 @@ async def inserimento_home(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/api/firma")
-async def inserimento_api_firma(db: Session = Depends(get_db)):
-    """Firma dell'elenco delle gare, per l'aggiornamento automatico (vedi firma.py)."""
+async def inserimento_api_firma(request: Request, db: Session = Depends(get_db)):
+    """Firma dell'elenco delle gare, per l'aggiornamento automatico (vedi firma.py). Solo per chi vede l'elenco:
+    a un account di gara direbbe quando cambiano le altre gare."""
+    if not auth.accesso(request).completo:
+        raise HTTPException(status_code=403)
     return PlainTextResponse(firma.elenco(db))
 
 
@@ -86,9 +89,15 @@ def _numero(valore: str, cosa: str) -> int:
     valore = valore.strip()
     if not valore:
         raise InputError(f"Inserire il numero {cosa}.")
-    if not valore.isdigit():
+    if not _cifre(valore):
         raise InputError(f"Il numero {cosa} deve contenere solo cifre.")
     return int(valore)
+
+
+def _cifre(valore: str, massimo: int = 6) -> bool:
+    """Solo cifre 0-9, al massimo `massimo`: isdigit() da solo accetta anche "²" o "４", che int() rifiuta o
+    che non sono la risposta scritta dalla squadra, e un numero lunghissimo fa fallire int()."""
+    return 0 < len(valore) <= massimo and valore.isascii() and valore.isdigit()
 
 
 def _team(db: Session, comp_id: int, team_number: str) -> Team:
@@ -112,7 +121,7 @@ def _risposta(answer: str) -> str:
     answer = answer.strip()
     if not answer:
         raise InputError("Inserire la risposta.")
-    if not answer.isdigit() or len(answer) > 4:
+    if not _cifre(answer, 4):
         raise InputError("La risposta deve essere un numero da 0 a 9999 (solo cifre).")
     return answer.zfill(4)
 
@@ -311,8 +320,8 @@ async def inserimento_consegne(
     if not acc.completo and not comp.team_history_visible:
         raise HTTPException(status_code=403, detail="Lo storico delle consegne non è visibile agli account delle squadre")
     # Le select inviano "" per "tutte": i filtri vuoti o non numerici sono ignorati.
-    squadra = int(squadra) if squadra.isdigit() else None
-    problema = int(problema) if problema.isdigit() else None
+    squadra = int(squadra) if _cifre(squadra, 9) else None
+    problema = int(problema) if _cifre(problema, 9) else None
     filtri_attivi = squadra is not None or problema is not None or mie
     # un account delle squadre vede solo le consegne delle sue squadre (numerate tra loro)
     ordered = sorted((s for s in comp.submissions if acc.squadra(s.team_id)), key=lambda s: (s.game_seconds, s.submitted_at))

@@ -154,6 +154,49 @@ async def security(request: Request, call_next):
     return response
 
 
+class LimiteCorpo:
+    """Gli altri dispositivi inviano solo moduli piccoli (accesso, risposte, jolly): una richiesta più grande di
+    MAX byte viene rifiutata (413) prima di essere letta tutta. Senza questo limite chiunque nella rete, anche
+    senza password, potrebbe esaurire la memoria del server con una sola richiesta enorme (anche inviata a pezzi,
+    senza Content-Length). Il computer server non ha limiti qui: carica backup e loghi (con i loro controlli).
+    È il primo strato dell'applicazione (aggiunto per ultimo): legge il corpo e lo ripassa agli altri."""
+    MAX = 64 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or (scope.get("client") or ("",))[0] in auth.LOOPBACK:
+            return await self.app(scope, receive, send)
+        lunghezza = dict(scope.get("headers") or []).get(b"content-length")
+        if lunghezza is not None and (not lunghezza.isdigit() or int(lunghezza) > self.MAX):
+            return await self._rifiuta(scope, receive, send)
+        messaggi, letti = [], 0
+        while True:
+            m = await receive()
+            messaggi.append(m)
+            if m["type"] != "http.request" or not m.get("more_body"):
+                break
+            letti += len(m.get("body", b""))
+            if letti > self.MAX:
+                return await self._rifiuta(scope, receive, send)
+        if sum(len(m.get("body", b"")) for m in messaggi) > self.MAX:
+            return await self._rifiuta(scope, receive, send)
+
+        async def rilegge():
+            return messaggi.pop(0) if messaggi else await receive()
+        await self.app(scope, rilegge, send)
+
+    async def _rifiuta(self, scope, receive, send):
+        ip = (scope.get("client") or ("",))[0]
+        auth.events.add(f"{ip}: richiesta troppo grande rifiutata ({scope.get('path', '')})")
+        await PlainTextResponse("Richiesta troppo grande", status_code=413,
+                                headers={"Connection": "close"})(scope, receive, send)
+
+
+app.add_middleware(LimiteCorpo)
+
+
 def _safe_next(nxt: str) -> str:
     if nxt.startswith("/") and not nxt.startswith("//") and not nxt.startswith("/\\"):
         return nxt

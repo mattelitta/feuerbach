@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from gdm.logo import TIPI as LOGO_TIPI
 from gdm.paths import DATA_DIR, DB_PATH, ROOT_DIR
 
 log = logging.getLogger(__name__)
@@ -395,7 +396,8 @@ def _controlla_e_aggiorna(p: Path):
     try:
         conn = sqlite3.connect(p)
         try:
-            ok = conn.execute("PRAGMA quick_check").fetchone()[0]
+            estranei = _codice_nel_file(conn)  # prima di ogni altra lettura
+            ok = "ok" if estranei else conn.execute("PRAGMA quick_check").fetchone()[0]
             versione = conn.execute("PRAGMA user_version").fetchone()[0]
             ha_gare = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='competitions'").fetchone()
         finally:
@@ -404,6 +406,10 @@ def _controlla_e_aggiorna(p: Path):
         raise ErroreImportazione("Il file è danneggiato o non è un backup di Gare di Mate.")
     if ok != "ok":
         raise ErroreImportazione("Il file è danneggiato: non si può importare.")
+    if estranei:
+        log.warning("File da importare rifiutato: contiene %s", estranei)
+        raise ErroreImportazione(f"Il file non è un backup di Gare di Mate: contiene {estranei}, che il programma "
+                                 "non crea mai. Non è stato importato.")
     if not ha_gare:
         raise ErroreImportazione("Il file non contiene gare di Gare di Mate.")
     if versione > migrations.SCHEMA_VERSION:
@@ -420,6 +426,23 @@ def _controlla_e_aggiorna(p: Path):
             raise ErroreImportazione("Il file è di una versione precedente e non è stato possibile adattarlo.") from ex
         finally:
             e.dispose()
+
+
+def _codice_nel_file(conn) -> str:
+    """Oggetti che il programma non crea mai e che farebbero eseguire codice a chi legge il file: viste (al posto
+    di una tabella potrebbero calcolare all'infinito), trigger, tabelle virtuali e colonne calcolate. "" se non
+    ce ne sono."""
+    trovati = []
+    for tipo, nome, sql in conn.execute("SELECT type, name, sql FROM sqlite_master"):
+        if tipo in ("view", "trigger"):
+            trovati.append(f"{'una vista' if tipo == 'view' else 'un trigger'} ({nome})")
+        elif tipo == "table" and re.match(r"\s*create\s+virtual\b", sql or "", re.I):
+            trovati.append(f"una tabella virtuale ({nome})")
+        elif tipo == "table" and not nome.startswith("sqlite_"):
+            # table_xinfo: hidden 2 e 3 sono le colonne calcolate (GENERATED ALWAYS AS)
+            if conn.execute("SELECT 1 FROM pragma_table_xinfo(?) WHERE hidden IN (2, 3)", (nome,)).fetchone():
+                trovati.append(f"una colonna calcolata ({nome})")
+    return ", ".join(trovati[:3])
 
 
 def file_in_attesa(codice: str) -> Path:
@@ -613,6 +636,8 @@ def _copia_gara(conn, g: GaraNelFile, scelta: str, meta: dict, adesso: datetime)
     for c in ("last_alive_at", "recovery_crash_at", "recovery_downtime_seconds"):
         if c in riga:
             riga[c] = None
+    if riga.get("logo_type") not in LOGO_TIPI:  # solo i tipi che crea il programma (logo.py): mai una pagina HTML
+        riga["logo"] = riga["logo_type"] = riga["logo_version"] = None
     colonne = [c for c in riga if c in cols_db and c != "id"]
 
     vecchie_squadre: dict[int, int] = {}  # sostituisci: id -> numero delle squadre di prima (per gli account)
@@ -677,10 +702,22 @@ def _copia_account(conn, g: GaraNelFile, scelta: str, comp_id: int, nuove_squadr
         conn.execute(f"DELETE FROM main.accounts WHERE id IN ({segni})", presenti)
     cols = set(_colonne(conn, "accounts"))
     for r in righe:
+        # Solo account di gara come li crea il programma: un file può contenere qualunque cosa (es. un account
+        # "admin" con una password nota, che darebbe l'accesso completo e non verrebbe mai cancellato).
+        if r.get("kind") not in ("pubblico", "squadre"):
+            log.warning("Importazione: account «%s» di tipo «%s» ignorato", r.get("username"), r.get("kind"))
+            continue
         r.pop("id", None)
         r["competition_id"] = comp_id
-        vecchie = json.loads(r.get("team_ids_json") or "[]")
+        r["password_salt"] = r["password_hash"] = None
+        r["password_plain"] = str(r.get("password_plain") or "")[:100] or None
+        try:
+            vecchie = [int(t) for t in json.loads(r.get("team_ids_json") or "[]")]
+        except (ValueError, TypeError):
+            vecchie = []
         r["team_ids_json"] = json.dumps(sorted(nuove_squadre[t] for t in vecchie if t in nuove_squadre))
+        nome = str(r.get("username") or "").strip().lower()
+        r["username"] = nome if re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,39}", nome) else "account"
         base = r["username"].rsplit("-", 1)[0] if "-" in r["username"] else r["username"]
         while conn.execute("SELECT 1 FROM main.accounts WHERE username = ?", (r["username"],)).fetchone():
             r["username"] = f"{base}-{''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(3))}"

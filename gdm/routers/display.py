@@ -67,8 +67,9 @@ async def display_logo(request: Request, comp_id: int, db: Session = Depends(get
     """Logo personalizzato della gara. L'indirizzo contiene l'impronta del logo: si può tenere in memoria a
     lungo. Gli SVG non possono eseguire nulla (Content-Security-Policy che vieta tutto, sandbox)."""
     auth.accesso(request).gara(comp_id)
+    from gdm.logo import TIPI
     comp = db.get(Competition, comp_id)
-    if not comp or not comp.logo_type or not comp.logo:
+    if not comp or comp.logo_type not in TIPI or not comp.logo:  # mai un tipo diverso da un'immagine (es. HTML)
         raise HTTPException(status_code=404)
     return Response(comp.logo, media_type=comp.logo_type, headers={
         "Cache-Control": "public, max-age=31536000, immutable",
@@ -135,7 +136,7 @@ async def display_api_stato(request: Request, comp_id: int, display_id: int, db:
     db.commit()
     # il display pubblico non è mai interno: lo vedono anche le squadre
     stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal and not disp.is_public,
-                         text_scale=disp.text_scale or 3)
+                         text_scale=disp.text_scale or 3, solo_vista=bool(disp.is_public))
     stato["schermo"] = info_schermo(request, disp)
     return stato
 
@@ -156,9 +157,18 @@ def info_schermo(request: Request, disp: Display) -> dict:
             "utente": sessione.username if sessione else ""}
 
 
-def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text_scale: int) -> dict:
+# Display pubblico: viste che mostrano le squadre con i punti totali, e quelle con il risultato su ogni problema
+VISTE_DETTAGLIO = ("competition_status", "matrix")
+VISTE_SQUADRE = ("ranking", "team_list") + VISTE_DETTAGLIO
+
+
+def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text_scale: int,
+                 solo_vista: bool = False) -> dict:
     """Dati per il viewer: display della regia oppure finestre dell'Admin (sempre interne).
-    Uno schermo interno ignora l'oscuramento e vede sempre i jolly."""
+    Uno schermo interno ignora l'oscuramento e vede sempre i jolly.
+    solo_vista (il display pubblico, l'unico che aprono gli account di gara): solo i dati che la vista mostra.
+    Le squadre possono leggere i dati che arrivano al loro browser, anche quelli che lo schermo non disegna
+    (es. il dettaglio per problema mentre il display mostra un messaggio o la sola classifica)."""
     comp_id = comp.id
     elapsed = comp.elapsed_seconds()
     remaining = max(0, comp.duration_minutes * 60 - elapsed)
@@ -181,12 +191,14 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
     else:
         prob_states, team_scores = cached
 
-    ranked = rank_teams(team_scores, comp) if not blackout_active else []
+    squadre = not blackout_active and (not solo_vista or view in VISTE_SQUADRE)
+    dettaglio = not blackout_active and (not solo_vista or view in VISTE_DETTAGLIO)
+    ranked = rank_teams(team_scores, comp) if squadre else []
 
     # Serialize team scores (con l'oscuramento nessuna: le viste che le usano sono oscurate)
     teams_data = []
     for i, ts in enumerate(ranked):
-        teams_data.append({
+        t = {
             "rank": i + 1,
             "team_id": ts.team_id,
             "number": ts.number,
@@ -194,13 +206,17 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
             "city": ts.city,
             "is_guest": ts.is_guest,
             "total": ts.total,
-            "jolly_problem_id": ts.jolly_problem_id,
-            "problem_contributions": {str(k): round(v, 2) for k, v in ts.problem_contributions.items()},
-            "problem_errors": ts.problem_errors,
-            "problem_solved": ts.problem_solved,
-            "full_bonus_earned": ts.full_bonus_earned,
-            "penalty_total": ts.penalty_total,
-        })
+        }
+        if dettaglio:  # griglia e stato gara: risultato di ogni squadra su ogni problema
+            t.update({
+                "jolly_problem_id": ts.jolly_problem_id,
+                "problem_contributions": {str(k): round(v, 2) for k, v in ts.problem_contributions.items()},
+                "problem_errors": ts.problem_errors,
+                "problem_solved": ts.problem_solved,
+                "full_bonus_earned": ts.full_bonus_earned,
+                "penalty_total": ts.penalty_total,
+            })
+        teams_data.append(t)
 
     problems_data = [
         {
@@ -208,7 +224,7 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
             "number": ps.number,
             "name": ps.name,
             "value": ps.value,
-            "num_solvers": None if blackout_active else len(ps.solvers),
+            "num_solvers": len(ps.solvers) if dettaglio else None,
         }
         for ps in sorted(prob_states.values(), key=lambda x: x.number)
     ]
