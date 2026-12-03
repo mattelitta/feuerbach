@@ -297,8 +297,9 @@ async def admin_gara(request: Request, comp_id: int, db: Session = Depends(get_d
     from gdm import account
     if not comp.is_archived():
         account.assicura_pubblico(db, comp)  # gare create prima degli account
+    from gdm import dati
     return templates.TemplateResponse("admin/gara.html", {
-        "request": request, "comp": comp,
+        "request": request, "comp": comp, "tabelle_dati": dati.TABELLE,
         "account_squadre": [a for a in comp.accounts if a.kind == auth.KIND_SQUADRE],
         "squadre_senza_account": len(comp.teams) - len(account.squadre_coperte(comp) & {t.id for t in comp.teams}),
         "firma": firma.gara(comp), "firma_url": f"/admin/api/gara/{comp_id}/firma",
@@ -398,6 +399,44 @@ async def admin_elimina(request: Request, comp_id: int, db: Session = Depends(ge
     db.delete(comp)
     db.commit()
     return RedirectResponse("/admin/", status_code=303)
+
+
+# --- Dati della gara in Excel e CSV (vedi dati.py e foglio.py) ---
+def _scarica(contenuto: bytes, nome: str, tipo: str) -> Response:
+    sicuro = nome.encode("ascii", "replace").decode().replace("?", "_").replace('"', "")
+    return Response(contenuto, media_type=tipo, headers={
+        "Content-Disposition": f"attachment; filename=\"{sicuro}\"; filename*=UTF-8''{quote(nome)}"})
+
+
+def _nome_dati(comp: Competition) -> str:
+    return backup._pulisci(comp.name + (f" {comp.date}" if comp.date else ""))
+
+
+@router.get("/gara/{comp_id}/dati.xlsx")
+async def admin_dati_xlsx(request: Request, comp_id: int, db: Session = Depends(get_db)):
+    """Tutti i dati della gara in un file Excel, un foglio per tabella."""
+    from gdm import dati, foglio
+    require_localhost(request)
+    comp = load_comp_full(comp_id, db)
+    if not comp:
+        raise HTTPException(status_code=404)
+    return _scarica(foglio.xlsx(dati.tabelle(comp)), f"{_nome_dati(comp)} - dati.xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.get("/gara/{comp_id}/dati/{tabella}.csv")
+async def admin_dati_csv(request: Request, comp_id: int, tabella: str, db: Session = Depends(get_db)):
+    """Una tabella dei dati della gara in CSV (per Excel in italiano: separatore ";")."""
+    from gdm import dati, foglio
+    require_localhost(request)
+    if tabella not in dati.TABELLE:
+        raise HTTPException(status_code=404)
+    comp = load_comp_full(comp_id, db)
+    if not comp:
+        raise HTTPException(status_code=404)
+    (nome, intestazioni, righe), = dati.tabelle(comp, solo=tabella)
+    return _scarica(foglio.csv_bytes(intestazioni, righe), f"{_nome_dati(comp)} - {nome.lower()}.csv",
+                    "text/csv; charset=utf-8")
 
 
 # --- Logo della gara (solo display) ---

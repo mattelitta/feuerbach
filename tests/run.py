@@ -38,6 +38,7 @@ TESTS = [
     ("Visibilità dei jolly", "tests/test_jolly_visibili.py", True, True),
     ("Fine gara: classifica e archivio", "tests/test_finale.py", True, True),
     ("Esportazione PDF", "tests/test_pdf.py", True, True),
+    ("Dati in Excel e CSV", "tests/test_dati.py", True, True),
     ("Sicurezza in rete", "tests/test_sicurezza.py", True, False),  # solo nella suite completa
     ("Fine automatica allo scadere", "tests/test_fine_auto.py", True, True),
     ("Oscuramento e scadenze", "tests/test_oscuramento.py", True, True),

@@ -389,6 +389,19 @@
   <a href="/admin/gara/{{ comp.id }}/accessi" class="btn btn-secondario btn-sm ml-auto">Gestisci gli accessi</a>
 </div>
 
+<!-- Dati della gara per fogli di calcolo: Excel con tutto, oppure una tabella in CSV -->
+<div class="bg-white rounded-lg border px-4 py-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+  <h2 class="font-semibold">Dati</h2>
+  <span class="text-sm text-gray-600">Classifica, punti per problema, problemi, consegne, jolly e bonus, per un foglio di calcolo.</span>
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 ml-auto text-sm">
+    <a href="/admin/gara/{{ comp.id }}/dati.xlsx" class="btn btn-secondario btn-sm">Scarica in Excel</a>
+    <span class="text-gray-500">CSV:</span>
+    {% for chiave, nome in tabelle_dati.items() %}
+    <a href="/admin/gara/{{ comp.id }}/dati/{{ chiave }}.csv" class="link">{{ nome|lower }}</a>
+    {% endfor %}
+  </div>
+</div>
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
   <!-- Squadre (sola lettura: si modificano in "Modifica parametri") -->
