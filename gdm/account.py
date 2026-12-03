@@ -12,21 +12,21 @@ import unicodedata
 from gdm.models import Account, Competition, Display
 
 MATEMATICI = [
-    "Abel", "Agnesi", "Archimede", "Banach", "Bernoulli", "Bolyai", "Boole", "Brouwer", "Cantor", "Cardano",
-    "Cartesio", "Cauchy", "Cavalieri", "Cayley", "Chebyshev", "Dedekind", "Diofanto", "Dirichlet", "Eratostene",
-    "Erdos", "Euclide", "Eulero", "Fermat", "Fibonacci", "Fourier", "Galilei", "Galois", "Gauss", "Germain",
-    "Hilbert", "Hipazia", "Jacobi", "Kepler", "Klein", "Kovalevskaja", "Lagrange", "Laplace", "Legendre",
-    "Leibniz", "Levi-Civita", "Lobachevsky", "Mandelbrot", "Markov", "Mersenne", "Napier", "Newton", "Noether",
-    "Pascal", "Peano", "Pitagora", "Poincare", "Ramanujan", "Riemann", "Ruffini", "Talete", "Tartaglia",
-    "Turing", "Volterra", "Weierstrass", "Zenone",
+    "Abel", "Agnesi", "Archimede", "Banach", "Bernoulli", "Enriques", "Boole", "Saccheri", "Cantor", "Cardano",
+    "Cartesio", "Cauchy", "Cavalieri", "Cayley", "Cremona", "Dedekind", "Diofanto", "Dirichlet", "Eratostene",
+    "Torricelli", "Euclide", "Eulero", "Fermat", "Fibonacci", "Fourier", "Galilei", "Galois", "Gauss", "Germain",
+    "Hilbert", "Ipazia", "Jacobi", "Keplero", "Klein", "Ceva", "Lagrange", "Laplace", "Legendre",
+    "Leibniz", "Beltrami", "Ricci", "Mandelbrot", "Markov", "Mersenne", "Nepero", "Newton", "Noether",
+    "Pascal", "Peano", "Pitagora", "Bombelli", "Ramanujan", "Riemann", "Ruffini", "Talete", "Tartaglia",
+    "Turing", "Volterra", "Betti", "Zenone",
 ]
 OGGETTI = [
     "Asintoto", "Assioma", "Baricentro", "Binomio", "Bisettrice", "Cateto", "Cerchio", "Cilindro", "Cono",
-    "Corollario", "Coseno", "Cubo", "Derivata", "Diagonale", "Dodecaedro", "Ellisse", "Esagono", "Fattoriale",
+    "Corollario", "Mediatrice", "Cubo", "Derivata", "Diagonale", "Dodecaedro", "Ellisse", "Esagono", "Fattoriale",
     "Frattale", "Frazione", "Funzione", "Grafo", "Icosaedro", "Integrale", "Iperbole", "Ipotenusa", "Lemma",
     "Limite", "Logaritmo", "Matrice", "Mediana", "Numeratore", "Ottaedro", "Parabola", "Parallelo", "Pentagono",
     "Perimetro", "Piramide", "Poligono", "Polinomio", "Prisma", "Quadrato", "Radice", "Raggio", "Rombo",
-    "Secante", "Seno", "Sfera", "Simmetria", "Spirale", "Tangente", "Teorema", "Tetraedro", "Toro", "Trapezio",
+    "Secante", "Ortocentro", "Sfera", "Simmetria", "Spirale", "Tangente", "Teorema", "Tetraedro", "Toro", "Trapezio",
     "Triangolo", "Vettore", "Vertice",
 ]
 _SUFFISSO = "abcdefghjkmnpqrstuvwxyz23456789"  # niente l/1, o/0, i: si leggono e dettano senza confondersi

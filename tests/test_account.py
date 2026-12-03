@@ -42,6 +42,11 @@ req("/admin/gara/1")  # la pagina della gara li crea se mancano (gare di prima)
 pubblico_disp = db("SELECT id, name FROM displays WHERE competition_id=1 AND is_public=1")
 pubblico = db("SELECT username, password_plain FROM accounts WHERE competition_id=1 AND kind='pubblico'")
 FORMATO = re.compile(r"^[A-Za-z-]+-[A-Za-z]+-\d{4}$")
+from gdm.account import MATEMATICI, OGGETTI  # noqa: E402
+check("parole delle password: niente termini fraintendibili («Seno», «Coseno»), solo lettere (facili da scrivere e "
+      "dettare, senza trattini che spezzino lo schema), nessun doppione",
+      not {"Seno", "Coseno"} & set(OGGETTI) and all(w.isalpha() for w in MATEMATICI + OGGETTI)
+      and len(set(OGGETTI)) == len(OGGETTI) == 58 and len(set(MATEMATICI)) == len(MATEMATICI) == 60)
 check("ogni gara ha il display «Pubblico» e il suo account, con una password leggibile",
       len(pubblico_disp) == 1 and pubblico_disp[0][1] == "Pubblico" and len(pubblico) == 1
       and pubblico[0][0].startswith("pubblico-") and FORMATO.match(pubblico[0][1]), str(pubblico))
