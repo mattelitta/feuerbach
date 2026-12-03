@@ -93,6 +93,51 @@ for nome, sql, cosa in (
     check(f"backup con {cosa}: rifiutato prima di leggerne i dati",
           "non è un backup" in errore and db("SELECT COUNT(*) FROM competitions")[0][0] == prima, errore or "importato")
 
+# Logo: "bomba di decompressione" (PNG di poche centinaia di KB che dichiara 13000×13000 pixel, più di un GB)
+import io  # noqa: E402
+import struct  # noqa: E402
+import uuid  # noqa: E402
+import zlib  # noqa: E402
+
+
+def png_enorme(lato: int) -> bytes:
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    z = zlib.compressobj(9)
+    riga = b"\x00" + b"\x7f\x40\x20\xff" * lato
+    dati = b"".join(z.compress(riga) for _ in range(lato)) + z.flush()
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", lato, lato, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", dati) + chunk(b"IEND", b""))
+
+
+def carica_logo(contenuto: bytes, nome: str) -> str:
+    confine = uuid.uuid4().hex
+    corpo = (f'--{confine}\r\nContent-Disposition: form-data; name="file"; filename="{nome}"\r\n'
+             "Content-Type: application/octet-stream\r\n\r\n").encode() + contenuto + f"\r\n--{confine}--\r\n".encode()
+    rq = urllib.request.Request(BASE + "/admin/gara/1/logo", data=corpo, method="POST",
+                                headers={"Content-Type": f"multipart/form-data; boundary={confine}"})
+    try:
+        opener().open(rq, timeout=60)
+    except urllib.error.HTTPError as e:
+        return unquote(e.headers.get("location", ""))
+    return ""
+
+
+import urllib.error  # noqa: E402
+bomba = png_enorme(13000)
+t0 = time.time()
+esito = carica_logo(bomba, "logo.png")
+check("logo PNG da 13000×13000 pixel in un file piccolo: rifiutato prima di decodificarlo",
+      len(bomba) < 1024 * 1024 and "troppo grande" in esito and db("SELECT logo_type FROM competitions WHERE id=1") == [(None,)]
+      and time.time() - t0 < 5, f"{len(bomba) // 1024} KB, {time.time() - t0:.1f} s, {esito}")
+from PIL import Image  # noqa: E402
+foto = io.BytesIO()
+Image.new("RGB", (7000, 5000), (30, 60, 120)).save(foto, "JPEG", quality=60)
+esito = carica_logo(foto.getvalue(), "foto.jpg")
+check("una foto JPEG grande (7000×5000, 35 milioni di pixel) è ancora accettata (decodificata già ridotta)",
+      "logo_esito" in esito and db("SELECT logo_type FROM competitions WHERE id=1") == [("image/png",)], esito)
+req("/admin/gara/1/logo/elimina", {})
+
 # ============================================================================================
 # 2. Fogli CSV: formule nascoste
 # ============================================================================================
@@ -138,6 +183,26 @@ if sync_playwright:
     check("browser: nomi con codice HTML mostrati come testo in ogni vista, nessuno script eseguito",
           all(n == 0 and img == 0 and testo for n, img, testo in eseguiti.values()), str(eseguiti))
     db("UPDATE displays SET current_view='ranking' WHERE id=?", (disp,))
+
+# Pagine disegnate dal server (Jinja): nomi con codice HTML sempre come testo
+SCRIPT = "<script>window.__xss=1</script>"
+db("UPDATE teams SET name=?, city=? WHERE competition_id=1 AND number=3", ('"><' + SCRIPT[1:] + "Gauss", "'" + SCRIPT))
+db("UPDATE problems SET name=? WHERE competition_id=1 AND number=3", ("</textarea>" + SCRIPT,))
+db("UPDATE competitions SET name=?, message_title=?, message_text=? WHERE id=1",
+   ("Gara " + SCRIPT, SCRIPT, SCRIPT))
+req("/regia/1/display/aggiungi", {"name": "Sala " + SCRIPT})
+sala = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=0")[0][0]
+pubblico_id = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=1")[0][0]
+req("/admin/gara/1/accessi/per-squadra", {})
+pagine = ["/admin/", "/admin/gara/1", "/admin/gara/1/modifica", "/admin/gara/1/accessi", "/admin/gara/1/accessi/stampa",
+          "/regia/", "/regia/1", "/inserimento/", "/inserimento/1", "/inserimento/1/consegne", "/display/", "/display/1",
+          f"/display/1/schermo/{sala}", f"/display/1/schermo/{pubblico_id}", "/admin/backup", "/admin/gara/1/vista/ranking"]
+crude = [p for p in pagine if SCRIPT in req(p)[2]]
+check("pagine Admin, Regia, Inserimento e Display: nomi di gara, squadre, problemi, display e messaggio come testo",
+      not crude, str(crude))
+db("UPDATE competitions SET name='Gara di Prova', message_title='', message_text='' WHERE id=1")
+db("UPDATE teams SET name='Gauss', city='Roma' WHERE competition_id=1 AND number=3")
+db("UPDATE problems SET name='Combinatoria' WHERE competition_id=1 AND number=3")
 
 # ============================================================================================
 # 4. Accesso: nessun indizio dal tempo di risposta
@@ -210,12 +275,60 @@ st = grande("/accesso", 8 * 1024 * 1024, chunked=True)
 check("...anche inviata a pezzi senza Content-Length", st in (413, "chiusa"), str(st))
 st, _, _ = r(opener(), "/accesso", {"username": "x", "password": "y", "next": "/"})
 check("una richiesta normale passa ancora", st == 401)
+for _ in range(3):
+    grande("/accesso", 200 * 1024)
+eventi = req("/admin/")[2].count("richiesta troppo grande")
+check("richieste troppo grandi segnalate tra gli eventi una volta al minuto (non riempiono l'elenco)", eventi == 1, str(eventi))
+
+# redirect dopo l'accesso: solo pagine del server, nessuna intestazione aggiunta
+for nxt in ("//attaccante.example/", "/\\attaccante.example", "https://attaccante.example", "/%5Cattaccante.example",
+            "\t//attaccante.example", "/\t/attaccante.example", "/inserimento/\r\nSet-Cookie: x=1"):
+    op = opener()
+    st, h, corpo = r(op, "/accesso", {"username": squadre[0][0], "password": squadre[0][1], "next": nxt})
+    loc = h.get("location", "")
+    # (i browser non decodificano %5C e %09 in un percorso: "/%5Csito" resta una pagina del server)
+    check(f"accesso con next={nxt!r}: si resta sul server", st == 303 and loc.startswith("/")
+          and not loc.startswith(("//", "/\\")) and not re.search(r"[\x00-\x1f\\]", loc)
+          and "x=1" not in (h.get("set-cookie") or ""), loc)
+    st, _, corpo = r(op, "/accesso?next=" + urllib.parse.quote(nxt))
+    campo = re.search(r'name="next" value="([^"]*)"', corpo)
+    valore = campo.group(1) if campo else ""
+    check("...e il modulo di accesso lo riporta solo come percorso del server",
+          valore.startswith("/") and not valore.startswith(("//", "/\\")) and "\n" not in valore, valore)
 
 u1, p1, _ = squadre[0]
+pub_disp = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=1")[0][0]
 pub = db("SELECT username, password_plain FROM accounts WHERE competition_id=1 AND kind='pubblico'")[0]
 sq, st = entra(u1, p1)
 check("account della squadra 01: accesso", st == 303)
 check("firma dell'elenco di tutte le gare negata agli account di gara", r(sq, "/inserimento/api/firma")[0] == 403)
+altre_password = [p for (p,) in db("SELECT password_plain FROM accounts WHERE password_plain IS NOT NULL AND username != ?", (u1,))]
+db("UPDATE competitions SET team_history_visible=1 WHERE id=1")
+visto = "".join(r(sq, p)[2] for p in ("/inserimento/1", "/inserimento/1/stato", "/inserimento/1/consegne",
+                                       f"/display/1/schermo/{pub_disp}", f"/display/api/1/schermo/{pub_disp}/stato"))
+check("le pagine di una squadra non contengono le password degli altri account",
+      altre_password and not any(p in visto for p in altre_password))
+db("UPDATE competitions SET team_history_visible=0 WHERE id=1")
+
+# un'altra gara (id indovinati): niente
+req("/admin/gara/1/copia", {})
+gara2 = db("SELECT max(id) FROM competitions")[0][0]
+req(f"/admin/gara/{gara2}")
+pub2 = db(f"SELECT id FROM displays WHERE competition_id={gara2} AND is_public=1")[0][0]
+db(f"UPDATE competitions SET team_history_visible=1 WHERE id={gara2}")
+altre = {
+    "logo": r(sq, f"/display/logo/{gara2}")[0],
+    "display": r(sq, f"/display/{gara2}/schermo/{pub2}")[0],
+    "api": r(sq, f"/display/api/{gara2}/schermo/{pub2}/stato")[0],
+    "api, display di un'altra gara sotto la propria": r(sq, f"/display/api/1/schermo/{pub2}/stato")[0],
+    "stato": r(sq, f"/inserimento/{gara2}/stato")[0],
+    "storico": r(sq, f"/inserimento/{gara2}/consegne")[0],
+    "jolly": r(sq, f"/inserimento/{gara2}/jolly", {"team_number": "01", "problem_number": "01"})[0],
+    "risposta": r(sq, f"/inserimento/{gara2}/soluzione", {"team_number": "01", "problem_number": "01", "answer": "1"})[0],
+}
+check("account di squadra su un'altra gara (logo, display, API, stato, storico, jolly, risposte): sempre rifiutato",
+      all(st in (403, 404) for st in altre.values())
+      and db(f"SELECT COUNT(*) FROM submissions WHERE competition_id={gara2}")[0][0] == 0, str(altre))
 
 req("/admin/gara/1/avvia", {})
 for path in ("/inserimento/1/../../admin/", "/inserimento/%2e%2e/admin/", "/display/..%2fadmin%2f",
@@ -233,7 +346,6 @@ for numero in ("²", "9" * 5000):
           st == 303 and "errore=" in h.get("location", ""), str(st))
 
 # il display pubblico mostra un messaggio: il server non deve inviare punteggi né griglia
-pub_disp = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=1")[0][0]
 risposta1 = db("SELECT answer FROM problems WHERE competition_id=1 AND number=1")[0][0]
 r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "01", "answer": risposta1})
 api = f"/display/api/1/schermo/{pub_disp}/stato"
@@ -251,6 +363,39 @@ req(f"/regia/1/display/{pub_disp}/vista", {"view": "matrix"})
 d = json.loads(r(sq, api)[2])
 check("display pubblico sulla griglia: il dettaglio c'è (è quello che mostra)",
       d["teams"] and all("problem_solved" in t for t in d["teams"]) and d["problems"][0]["num_solvers"] is not None)
+
+# X-Forwarded-For con un server avviato su un computer dove FORWARDED_ALLOW_IPS=* (variabile letta da uvicorn)
+import os  # noqa: E402
+import socket  # noqa: E402
+import subprocess  # noqa: E402
+
+
+def porta_libera():
+    with socket.socket() as s:
+        s.bind(("0.0.0.0", 0))
+        return s.getsockname()[1]
+
+
+p_http, p_https = porta_libera(), porta_libera()
+altro = subprocess.Popen([sys.executable, "-m", "gdm.server", "--http-port", str(p_http), "--https-port", str(p_https)],
+                         cwd=APP, env={**os.environ, "FORWARDED_ALLOW_IPS": "*"},
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    for _ in range(80):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{p_http}/accesso", timeout=1)
+            break
+        except Exception:
+            time.sleep(0.25)
+    conn = http.client.HTTPSConnection(REMOTE_IP, p_https, context=tls_context(), timeout=10)
+    conn.request("GET", "/admin/", headers={"X-Forwarded-For": "127.0.0.1"})
+    risposta = conn.getresponse()
+    check("X-Forwarded-For: 127.0.0.1 da un dispositivo in rete (anche con FORWARDED_ALLOW_IPS=*): niente Admin",
+          risposta.status in (303, 401, 403) and "Nuova gara" not in risposta.read().decode(), str(risposta.status))
+    conn.close()
+finally:
+    altro.kill()
+    altro.wait()
 
 # host falso, anche come indirizzo HTTPS
 conn = http.client.HTTPSConnection(REMOTE_IP, TLS_PORT, context=tls_context(), timeout=10)

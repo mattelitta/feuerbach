@@ -187,7 +187,11 @@ Gare di Mate protegge la gara anche da chi è collegato alla stessa rete e conos
   del display pubblico e delle squadre (mai un account con accesso completo) e solo loghi in formato
   immagine;
 - i file CSV non contengono formule: un testo che comincia con `=`, `+`, `-`, `@`, una tabulazione o
-  un a capo prende un apostrofo davanti.
+  un a capo prende un apostrofo davanti;
+- un logo con troppi pixel (oltre 25 milioni, per esempio un PNG piccolo che dichiara 13000×13000 pixel)
+  viene rifiutato prima di essere aperto; le foto JPEG grandi vanno bene (vengono lette già ridotte);
+- l'indirizzo di un dispositivo è sempre quello della connessione: intestazioni come `X-Forwarded-For`
+  sono ignorate, qualunque sia la configurazione del computer.
 
 Limiti da conoscere:
 

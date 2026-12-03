@@ -2,6 +2,7 @@ import asyncio
 import ipaddress
 import logging
 import socket
+import time
 from contextlib import asynccontextmanager
 from urllib.parse import quote, urlsplit
 
@@ -164,6 +165,7 @@ class LimiteCorpo:
 
     def __init__(self, app):
         self.app = app
+        self._segnalate: dict[str, float] = {}  # indirizzo -> ultimo evento (uno al minuto, non uno per richiesta)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or (scope.get("client") or ("",))[0] in auth.LOOPBACK:
@@ -189,7 +191,12 @@ class LimiteCorpo:
 
     async def _rifiuta(self, scope, receive, send):
         ip = (scope.get("client") or ("",))[0]
-        auth.events.add(f"{ip}: richiesta troppo grande rifiutata ({scope.get('path', '')})")
+        adesso = time.monotonic()
+        if adesso - self._segnalate.get(ip, -60.0) >= 60:
+            if len(self._segnalate) > 1000:
+                self._segnalate.clear()
+            self._segnalate[ip] = adesso
+            auth.events.add(f"{ip}: richiesta troppo grande rifiutata ({scope.get('path', '')})")
         await PlainTextResponse("Richiesta troppo grande", status_code=413,
                                 headers={"Connection": "close"})(scope, receive, send)
 
@@ -198,7 +205,10 @@ app.add_middleware(LimiteCorpo)
 
 
 def _safe_next(nxt: str) -> str:
-    if nxt.startswith("/") and not nxt.startswith("//") and not nxt.startswith("/\\"):
+    """Pagina a cui tornare dopo l'accesso: solo un percorso di questo server. Niente "//" o "\\" (un altro
+    sito per il browser) né caratteri di controllo (i browser tolgono tabulazioni e a capo: "/\\t/sito")."""
+    if (nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt
+            and not any(ord(c) < 32 or ord(c) == 127 for c in nxt)):
         return nxt
     return "/"
 

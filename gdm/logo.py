@@ -10,6 +10,9 @@ from io import BytesIO
 
 MAX_BYTES = 5 * 1024 * 1024
 LATO_MAX = 1200
+# Pixel al massimo prima di decodificare (es. 6000×4000): un PNG di pochi centinaia di KB può dichiarare 13000×13000
+# pixel e occupare più di un GB di memoria (Pillow blocca da solo solo oltre ~179 milioni di pixel).
+MAX_PIXEL = 25_000_000
 TIPI = ("image/png", "image/svg+xml")  # gli unici che prepara() salva: un altro tipo (es. da un file importato) non si serve
 
 
@@ -33,15 +36,23 @@ def prepara(dati: bytes) -> tuple[bytes, str]:
         raise LogoNonValido("Il file è troppo grande: al massimo 5 MB.")
     if _svg(dati):
         return dati, "image/svg+xml"
+    from PIL import Image, ImageOps
     try:
-        from PIL import Image, ImageOps
-        img = Image.open(BytesIO(dati))
+        img = Image.open(BytesIO(dati))  # legge solo l'intestazione: formato e dimensioni
         formato = img.format
-        img.load()
     except Exception:
         raise LogoNonValido("Formato non riconosciuto: usare un'immagine PNG, JPEG, WebP o SVG.")
     if formato not in ("PNG", "JPEG", "WEBP", "GIF"):
         raise LogoNonValido("Formato non supportato: usare un'immagine PNG, JPEG, WebP o SVG.")
+    if formato == "JPEG":
+        img.draft(None, (LATO_MAX, LATO_MAX))  # foto grandi decodificate già rimpicciolite (1/2, 1/4, 1/8)
+    if img.size[0] * img.size[1] > MAX_PIXEL:
+        raise LogoNonValido(f"L'immagine è troppo grande ({img.size[0]}×{img.size[1]} pixel): usarne una più piccola "
+                            f"(il logo viene comunque ridotto a {LATO_MAX} pixel di lato).")
+    try:
+        img.load()
+    except Exception:
+        raise LogoNonValido("Formato non riconosciuto: usare un'immagine PNG, JPEG, WebP o SVG.")
     img = ImageOps.exif_transpose(img)  # foto ruotate dal telefono
     if max(img.size) > LATO_MAX:
         img.thumbnail((LATO_MAX, LATO_MAX))

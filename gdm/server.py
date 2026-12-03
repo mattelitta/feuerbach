@@ -27,9 +27,13 @@ def create_servers(app, http_port: int = HTTP_PORT, https_port: int = HTTPS_PORT
     """I due server uvicorn. Il ciclo di vita dell'app (avvio, battito) gira una volta sola: sul primo."""
     cert, key = tls.ensure_certificate()
     app.state.https_port = https_port
-    http = uvicorn.Config(app, host="0.0.0.0", port=http_port, log_config=log_config)
+    # proxy_headers=False: l'indirizzo del dispositivo è sempre quello della connessione. Con il valore
+    # predefinito uvicorn userebbe X-Forwarded-For dagli indirizzi della variabile d'ambiente
+    # FORWARDED_ALLOW_IPS: con "*" un dispositivo in rete potrebbe dichiararsi 127.0.0.1 (Admin e Regia).
+    http = uvicorn.Config(app, host="0.0.0.0", port=http_port, log_config=log_config, proxy_headers=False)
     https = uvicorn.Config(app, host="0.0.0.0", port=https_port, log_config=log_config, lifespan="off",
-                           ssl_certfile=str(cert), ssl_keyfile=str(key), ssl_ciphers=CIFRARI_TLS12)
+                           ssl_certfile=str(cert), ssl_keyfile=str(key), ssl_ciphers=CIFRARI_TLS12,
+                           proxy_headers=False)
     return [uvicorn.Server(http), uvicorn.Server(https)]
 
 
