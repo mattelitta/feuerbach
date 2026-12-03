@@ -224,11 +224,15 @@
           <span class="tabular-nums text-4xl font-bold tracking-widest" x-text="risposta.padStart(4,'0')"></span>
         </div>
       </div>
-      <!-- Esito -->
+      <!-- Esito (solo per staff e admin: le squadre non conoscono le risposte giuste) -->
+      {% if not limitato %}
       <div class="mb-6 py-3 rounded-xl text-center text-lg font-bold"
            :class="corretta ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
            x-text="corretta ? 'CORRETTA' : 'ERRATA'">
       </div>
+      {% else %}
+      <p class="mb-6 text-sm text-gray-500 text-center">Controllare squadra, problema e risposta prima di confermare.</p>
+      {% endif %}
       <div class="flex gap-3">
         <button @click="annulla()"
                 class="btn btn-secondario btn-lg flex-1 focus:outline-none focus:ring-4 focus:ring-blue-300">
@@ -237,7 +241,8 @@
         {# Selezionato all'apertura: un solo Invio conferma la consegna. #}
         <button x-ref="conferma" @click="conferma()"
                 class="btn btn-lg flex-1 text-white focus:outline-none focus:ring-4"
-                :class="corretta ? 'bg-green-700 hover:bg-green-800 focus:ring-green-300' : 'bg-red-700 hover:bg-red-800 focus:ring-red-300'">
+                :class="!MOSTRA_ESITO ? 'bg-blue-900 hover:bg-blue-800 focus:ring-blue-300'
+                        : corretta ? 'bg-green-700 hover:bg-green-800 focus:ring-green-300' : 'bg-red-700 hover:bg-red-800 focus:ring-red-300'">
           Conferma
         </button>
       </div>
@@ -294,9 +299,12 @@ function autoAvanza(el) {
   }
 }
 
+// Le risposte giuste arrivano solo a staff e admin, che nella conferma vedono CORRETTA/ERRATA. Agli account
+// delle squadre no: leggendo la pagina le conoscerebbero tutte. Per loro solo i numeri dei problemi.
+const MOSTRA_ESITO = {{ 'false' if limitato else 'true' }};
 const RISPOSTE = {
   {% for prob in problems %}
-  {{ prob.number }}: '{{ prob.answer }}',
+  {{ prob.number }}: {{ 'null' if limitato else prob.answer|tojson }},
   {% endfor %}
 };
 const SQUADRE_ELENCO = {{ squadre|tojson }};
@@ -488,7 +496,7 @@ function consegna() {
         return;
       }
       const rispCorretta = RISPOSTE[parseInt(this.problema)];
-      this.corretta = rispCorretta !== undefined &&
+      this.corretta = MOSTRA_ESITO && typeof rispCorretta === 'string' &&
                       this.risposta.padStart(4, '0') === rispCorretta;
       this.modale = true;
       this.$nextTick(() => this.$refs.conferma.focus());

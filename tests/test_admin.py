@@ -316,6 +316,22 @@ st, h, _ = req("/admin/", base=f"http://{lan_ip()}:{PORT}")
 check("dal suo IP di rete il server è un dispositivo come gli altri: rimandato all'indirizzo HTTPS",
       st == 301 and h["location"].startswith(f"https://{lan_ip()}:"))
 
+# --- Regia: display richiudibili (solo la riga del nome), ricordati in un cookie ---
+_disp_r = db("SELECT id FROM displays WHERE competition_id=1 ORDER BY id")[0][0]
+regia_aperta = req("/regia/1")[2]
+with _ur.urlopen(_ur.Request(BASE + "/regia/1", headers={"Cookie": f"gdm_regia_1={_disp_r}"}), timeout=10) as _r:
+    regia_chiusa = _r.read().decode()
+check("Regia: ogni display si apre e si chiude (Apri tutti / Chiudi tutti); i chiusi, letti dal cookie, sono già chiusi nella pagina",
+      'regiaTutti(true)' in regia_aperta and regia_aperta.count('@click="aperto = !aperto') >= 2
+      and 'style="display: none"' not in regia_aperta and regia_chiusa.count('style="display: none"') == 1
+      and "path=/regia" in regia_aperta)
+
+_st, _h, _ = req(f"/regia/1/display/{_disp_r}/rinomina", {"name": "  Proiettore   aula magna "})
+_vuoto = req(f"/regia/1/display/{_disp_r}/rinomina", {"name": "   "})[1].get("location", "")
+check("Regia: rinominare un display (spazi compattati); un nome vuoto è rifiutato",
+      db(f"SELECT name FROM displays WHERE id={_disp_r}") == [("Proiettore aula magna",)] and "errore" in _vuoto
+      and f'/display/{_disp_r}/rinomina' in req("/regia/1")[2])
+
 # --- vista "Messaggio" dei display ---
 req("/regia/1/display/aggiungi", {"name": "Messaggi"})
 disp_m = db("SELECT id FROM displays WHERE name='Messaggi'")[0][0]

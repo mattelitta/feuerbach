@@ -70,7 +70,16 @@
 } %}
 <div class="bg-white rounded-lg border p-4 mb-4">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-    <h2 class="font-semibold">Display collegati ({{ displays|length }})</h2>
+    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <h2 class="font-semibold">Display collegati ({{ displays|length }})</h2>
+      {% if displays|length > 1 %}
+      <span class="text-sm whitespace-nowrap">
+        <button type="button" class="link" onclick="regiaTutti(true)">Apri tutti</button>
+        <span class="text-gray-300 mx-1" aria-hidden="true">|</span>
+        <button type="button" class="link" onclick="regiaTutti(false)">Chiudi tutti</button>
+      </span>
+      {% endif %}
+    </div>
     <form method="post" action="/regia/{{ comp.id }}/display/aggiungi" class="flex gap-2 w-full sm:w-auto">
       <input name="name" placeholder="Nome display" maxlength="100" required
              class="border rounded px-3 py-1.5 text-sm flex-1 min-w-0 sm:w-56">
@@ -82,13 +91,24 @@
   <div class="space-y-3">
     {% for disp in displays %}
     {% set ips = collegati.get(disp.id, []) %}
+    {% set chiuso = disp.id in chiusi %}
     <div class="border rounded-lg p-3 space-y-3"
-         x-data="{ alterna: {{ 'true' if disp.rotation_enabled else 'false' }}, salvata: {{ 'true' if disp.rotation_enabled else 'false' }} }">
-      <!-- Nome, vista attuale, stato del collegamento -->
+         x-data="{ alterna: {{ 'true' if disp.rotation_enabled else 'false' }}, salvata: {{ 'true' if disp.rotation_enabled else 'false' }},
+                   aperto: {{ 'false' if chiuso else 'true' }} }"
+         @regia-tutti.window="aperto = $event.detail; regiaSalva({{ disp.id }}, aperto)">
+      <!-- Nome, vista attuale, stato del collegamento (da chiuso resta solo questa riga) -->
       <div class="flex items-start gap-3">
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="font-semibold break-words min-w-0">{{ disp.name }}</span>
+            <button type="button" class="flex items-center gap-1.5 min-w-0 text-left rounded hover:bg-gray-100 -ml-1 px-1"
+                    @click="aperto = !aperto; regiaSalva({{ disp.id }}, aperto)" :aria-expanded="aperto"
+                    aria-expanded="{{ 'false' if chiuso else 'true' }}" title="Apri o chiudi le impostazioni di questo display">
+              <svg class="w-4 h-4 shrink-0 text-gray-500 transition-transform" viewBox="0 0 20 20" aria-hidden="true"
+                   {% if not chiuso %}style="transform: rotate(90deg)"{% endif %} :style="aperto ? 'transform: rotate(90deg)' : ''">
+                <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="font-semibold break-words min-w-0">{{ disp.name }}</span>
+            </button>
             {% if disp.rotation_enabled and disp.rotation_views %}
             <span class="text-xs px-2 py-0.5 rounded font-medium bg-gray-100 text-gray-700"
                   title="Le viste si alternano: ognuna resta per {{ disp.rotation_seconds }} secondi">
@@ -106,9 +126,9 @@
             <span class="text-xs px-2 py-0.5 rounded font-semibold whitespace-nowrap bg-amber-100 text-amber-800"
                   title="Ignora l'oscuramento: classifica, punteggi e jolly sempre visibili">Interno</span>
             {% endif %}
-          </div>
-          <div class="text-xs text-gray-500 mt-1 flex flex-wrap gap-x-3">
-            {# Tutti i dispositivi che mostrano il display adesso; se nessuno, l'ultimo visto. #}
+            {# Tutti i dispositivi che mostrano il display adesso; se nessuno, l'ultimo visto. Sulla stessa riga
+               del nome (a destra) quando c'è spazio: da chiuso un display è una riga sola. #}
+            <span class="text-xs text-gray-500 flex flex-wrap gap-x-3 basis-full sm:basis-auto sm:ml-auto">
             {% if ips %}
               <span class="text-green-600 font-medium">● {% if ips|length > 1 %}{{ ips|length }} dispositivi collegati{% else %}Collegato{% endif %}</span>
               {% for ip in ips %}<span class="font-mono">{{ ip }}</span>{% endfor %}
@@ -116,6 +136,7 @@
               <span>○ Ultimo contatto alle {{ ora_locale(disp.last_seen) }}</span>
               {% if disp.ip_address %}<span class="font-mono">{{ disp.ip_address }}</span>{% endif %}
             {% else %}<span>○ Mai collegato</span>{% endif %}
+            </span>
           </div>
         </div>
         {% if not disp.is_public %}
@@ -126,6 +147,7 @@
         {% endif %}
       </div>
 
+      <div class="space-y-3" x-show="aperto" {% if chiuso %}style="display: none"{% endif %}>
       <!-- Vista mostrata: una sola, oppure più viste che si alternano -->
       <form method="post" action="/regia/{{ comp.id }}/display/{{ disp.id }}/vista" class="flex flex-wrap gap-1.5"
             x-show="!alterna" {% if disp.rotation_enabled %}x-cloak{% endif %}>
@@ -157,6 +179,17 @@
 
       <!-- Impostazioni dello schermo -->
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 border-t">
+        <div x-data="{ rinomina: false }" class="flex items-center">
+          <button type="button" class="link text-sm" x-show="!rinomina"
+                  @click="rinomina = true; $nextTick(() => $refs.nome.select())">Rinomina</button>
+          <form method="post" action="/regia/{{ comp.id }}/display/{{ disp.id }}/rinomina" class="flex flex-wrap items-center gap-2"
+                x-show="rinomina" x-cloak>
+            <input x-ref="nome" name="name" value="{{ disp.name }}" maxlength="100" required aria-label="Nuovo nome del display"
+                   @keydown.escape="rinomina = false" class="border rounded px-2 py-1 text-sm w-48 max-w-full">
+            <button class="btn btn-primario btn-sm">Salva</button>
+            <button type="button" class="btn btn-secondario btn-sm" @click="rinomina = false">Annulla</button>
+          </form>
+        </div>
         {% set sc = disp.text_scale or 3 %}
         <form method="post" action="/regia/{{ comp.id }}/display/{{ disp.id }}/scala" class="flex items-center gap-1.5">
           <span class="text-sm text-gray-500 mr-1">Scala del testo</span>
@@ -193,6 +226,7 @@
         </form>
         {% endif %}
       </div>
+      </div>
     </div>
     {% endfor %}
   </div>
@@ -200,6 +234,20 @@
   <p class="text-gray-400 text-sm">Nessun display aggiunto. Usa il form sopra per aggiungerne uno.</p>
   {% endif %}
 </div>
+
+<script>
+// Display chiusi in Regia: in un cookie (letto dal server, così la pagina che si ricarica li disegna già chiusi).
+const REGIA_COOKIE = 'gdm_regia_{{ comp.id }}';
+function regiaSalva(id, aperto) {
+  const attuale = (document.cookie.split('; ').find(c => c.startsWith(REGIA_COOKIE + '=')) || '').split('=')[1] || '';
+  const chiusi = new Set(attuale.split('.').filter(Boolean));
+  if (aperto) chiusi.delete(String(id)); else chiusi.add(String(id));
+  document.cookie = `${REGIA_COOKIE}=${[...chiusi].join('.')}; path=/regia; max-age=31536000; samesite=strict`;
+}
+function regiaTutti(aperto) {
+  window.dispatchEvent(new CustomEvent('regia-tutti', { detail: aperto }));
+}
+</script>
 
 <!-- Messaggio per i display (vista "Messaggio") -->
 <div id="messaggio" class="bg-white rounded-lg border p-4 mb-4 scroll-mt-4">

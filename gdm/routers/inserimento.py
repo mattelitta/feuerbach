@@ -342,6 +342,8 @@ async def inserimento_consegne(
         "problems": {p.id: p for p in comp.problems},
         "teams_sorted": sorted((t for t in comp.teams if acc.squadra(t.id)), key=lambda t: t.number),
         "corregge": acc.corregge,
+        # le squadre non devono sapere se una risposta è giusta: niente esito né colori
+        "mostra_esito": acc.completo,
         "problems_sorted": sorted(comp.problems, key=lambda p: p.number),
         "f_squadra": squadra,
         "f_problema": problema,

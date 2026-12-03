@@ -49,6 +49,9 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
         "scala_max": SCALA_MAX,
         "rotazione_secondi": ROTAZIONE_SECONDI,
         "messaggio_max": (MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX),
+        # display chiusi (solo la riga del nome): scelti in questo browser, in un cookie così la pagina,
+        # che si ricarica da sola, li disegna già chiusi
+        "chiusi": {int(x) for x in request.cookies.get(f"gdm_regia_{comp_id}", "").split(".") if x.isdigit()},
         # dispositivi che mostrano ogni display adesso (anche più di uno sullo stesso display)
         "collegati": {d.id: collegamenti.collegati(d.id) for d in displays},
         "local_ip": auth.get_local_ip(),
@@ -65,6 +68,22 @@ async def regia_aggiungi_display(
     if not comp:
         raise HTTPException(status_code=404)
     db.add(Display(competition_id=comp_id, name=name, current_view="test"))
+    db.commit()
+    return RedirectResponse(f"/regia/{comp_id}", status_code=303)
+
+
+@router.post("/{comp_id}/display/{display_id}/rinomina")
+async def regia_rinomina_display(
+    request: Request, comp_id: int, display_id: int, name: str = Form(""), db: Session = Depends(get_db)
+):
+    """Nuovo nome del display (anche il pubblico: resta il display pubblico, cambia solo il nome)."""
+    disp = db.get(Display, display_id)
+    if not disp or disp.competition_id != comp_id:
+        raise HTTPException(status_code=404)
+    nome = " ".join(name.split())[:100]
+    if not nome:
+        return RedirectResponse(f"/regia/{comp_id}?errore={quote('Il nome del display non può essere vuoto.')}", status_code=303)
+    disp.name = nome
     db.commit()
     return RedirectResponse(f"/regia/{comp_id}", status_code=303)
 

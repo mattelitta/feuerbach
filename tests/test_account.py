@@ -114,6 +114,14 @@ u1, p1 = squadre[0][0], squadre[0][1]
 sq, st, loc = entra(u1, p1)
 check("account della squadra 01: dopo l'accesso va dritto all'inserimento della sua gara", st == 303 and loc == "/inserimento/1", loc)
 pagina = r(sq, "/inserimento/1")[2]
+risposte_giuste = [r[0] for r in db("SELECT answer FROM problems WHERE competition_id=1")]
+check("la pagina di inserimento di una squadra non contiene le risposte giuste (né CORRETTA/ERRATA nella conferma)",
+      not any(f'"{a}"' in pagina or f"'{a}'" in pagina for a in risposte_giuste) and "MOSTRA_ESITO = false" in pagina
+      and "'CORRETTA'" not in pagina)
+pagina_admin = req("/inserimento/1")[2]
+check("staff e admin invece le hanno (per la conferma CORRETTA/ERRATA)",
+      all(f'{n}: "{a}",' in pagina_admin for n, a in db("SELECT number, answer FROM problems WHERE competition_id=1"))
+      and "MOSTRA_ESITO = true" in pagina_admin)
 check("pagina di inserimento: numero della squadra già scritto e bloccato, niente storico né jolly mancanti",
       'const SQUADRA_FISSA = "01"' in pagina and "readonly" in pagina and "Storico consegne" not in pagina
       and "jolly-mancanti" not in pagina and "← Tutte le gare" not in pagina)
@@ -151,6 +159,9 @@ st, _, storico = r(sq, "/inserimento/1/consegne")
 sub2 = db(f"SELECT id FROM submissions WHERE team_id={team1}")[0][0]
 check("storico permesso: solo le consegne della sua squadra, senza Modifica ed Elimina",
       st == 200 and "Pitagora" in storico and "Eulero" not in storico and "/modifica" not in storico and "/elimina" not in storico)
+check("storico delle squadre: nessun esito (né colonna né colori): non sanno se una risposta è giusta",
+      "Corretta" not in storico and "Errata" not in storico and ">Esito<" not in storico
+      and "bg-green-50" not in storico and "bg-red-50" not in storico)
 check("nessuna correzione e niente jolly mancanti",
       r(sq, f"/inserimento/1/consegne/{sub2}/elimina", {})[0] == 403 and r(sq, f"/inserimento/1/consegne/{sub2}/modifica")[0] == 403
       and r(sq, "/inserimento/1/jolly-mancanti", {})[0] == 403)

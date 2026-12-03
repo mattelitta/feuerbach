@@ -117,7 +117,7 @@
         <th class="px-4 py-2 text-left">Squadra</th>
         <th class="px-4 py-2 text-left">Problema</th>
         <th class="px-4 py-2 text-left">Risposta</th>
-        <th class="px-4 py-2 text-left">Esito</th>
+        {% if mostra_esito %}<th class="px-4 py-2 text-left">Esito</th>{% endif %}
         <th class="px-4 py-2 text-left">Tempo gara</th>
         <th class="px-4 py-2 text-left">Note</th>
         <th class="px-4 py-2 text-left">Azioni</th>
@@ -129,7 +129,7 @@
       {% set adj = sub %}
       <tr class="bg-blue-50">
         <td class="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-600">Tempo</td>
-        <td colspan="4" class="px-4 py-2 text-blue-900">
+        <td colspan="{{ 4 if mostra_esito else 3 }}" class="px-4 py-2 text-blue-900">
           Tempo di gara avanzato di <strong>{{ durata(adj.seconds) }}</strong>
           <span class="text-xs text-blue-700 ml-1">
             {% if adj.reason == 'ripresa' %}(dopo una chiusura del programma){% else %}(avanzamento manuale){% endif %}
@@ -148,7 +148,7 @@
       {% else %}
       {% set team = teams[sub.team_id] %}
       {% set prob = problems[sub.problem_id] %}
-      <tr class="{% if sub.is_correct %}bg-green-50{% else %}bg-red-50{% endif %} hover:brightness-95">
+      <tr class="{% if not mostra_esito %}hover:bg-gray-50{% elif sub.is_correct %}bg-green-50 hover:brightness-95{% else %}bg-red-50 hover:brightness-95{% endif %}">
         <td class="px-4 py-2 text-gray-400 tabular-nums">{{ idx }}</td>
         <td class="px-4 py-2">
           <span class="tabular-nums text-gray-400">{{ "%02d"|format(team.number) }}</span>
@@ -159,6 +159,7 @@
           {{ prob.name }}
         </td>
         <td class="px-4 py-2 tabular-nums font-bold">{{ sub.answer }}</td>
+        {% if mostra_esito %}
         <td class="px-4 py-2">
           {% if sub.is_correct %}
             <span class="text-green-700 font-semibold">✓ Corretta</span>
@@ -166,6 +167,7 @@
             <span class="text-red-700 font-semibold">✗ Errata</span>
           {% endif %}
         </td>
+        {% endif %}
         <td class="px-4 py-2 tabular-nums text-gray-600">
           {% set mins = (sub.game_seconds // 60)|int %}
           {% set secs = (sub.game_seconds % 60)|int %}
@@ -198,7 +200,7 @@
       </tr>
       {% endif %}
       {% else %}
-      <tr><td colspan="8" class="px-4 py-6 text-center text-gray-400">
+      <tr><td colspan="{{ 8 if mostra_esito else 7 }}" class="px-4 py-6 text-center text-gray-400">
         {% if filtri_attivi %}Nessuna consegna corrisponde ai filtri.{% else %}Nessuna consegna registrata.{% endif %}
       </td></tr>
       {% endfor %}
