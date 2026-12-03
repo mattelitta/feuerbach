@@ -14,7 +14,14 @@ from gdm import formato
 from gdm.models import Competition, Display
 from gdm.paths import TEMPLATES_DIR
 
-router = APIRouter()
+def _solo_locale(request: Request):
+    """Regia solo sul computer server: lo garantisce già il middleware di accesso (main.access_gate); questo
+    secondo controllo, su ogni percorso, resta valido anche se quel middleware cambiasse (come per l'Admin)."""
+    if not auth.is_local(request):
+        raise HTTPException(status_code=403, detail="Regia accessibile solo in locale")
+
+
+router = APIRouter(dependencies=[Depends(_solo_locale)])
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 formato.registra(templates)
 

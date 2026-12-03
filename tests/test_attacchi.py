@@ -204,6 +204,42 @@ db("UPDATE competitions SET name='Gara di Prova', message_title='', message_text
 db("UPDATE teams SET name='Gauss', city='Roma' WHERE competition_id=1 AND number=3")
 db("UPDATE problems SET name='Combinatoria' WHERE competition_id=1 AND number=3")
 
+# Admin, Regia, Accessi e Backup rifiutano un dispositivo in rete anche da soli, senza il middleware di accesso
+import asyncio  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from gdm.routers import accessi as r_accessi, admin as r_admin, backup as r_backup, regia as r_regia  # noqa: E402
+
+nudo = FastAPI()  # i router senza i middleware di main.py
+nudo.include_router(r_backup.router, prefix="/admin/backup")
+nudo.include_router(r_accessi.router, prefix="/admin")
+nudo.include_router(r_admin.router, prefix="/admin")
+nudo.include_router(r_regia.router, prefix="/regia")
+
+
+def chiama_da(ip: str, metodo: str, path: str) -> int:
+    stato = {}
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(m):
+        if m["type"] == "http.response.start":
+            stato["s"] = m["status"]
+    scope = {"type": "http", "method": metodo, "path": path, "raw_path": path.encode(), "query_string": b"",
+             "headers": [(b"host", b"127.0.0.1")], "client": (ip, 50000), "server": ("127.0.0.1", 80),
+             "scheme": "http", "root_path": "", "http_version": "1.1", "app": nudo}
+    asyncio.run(nudo(scope, receive, send))
+    return stato.get("s", 0)
+
+
+percorsi = [("GET", "/regia/"), ("GET", "/regia/1"), ("POST", "/regia/1/rivela"), ("POST", "/regia/1/messaggio"),
+            ("GET", "/admin/"), ("POST", "/admin/gara/1/termina"), ("GET", "/admin/gara/1/accessi/stampa"),
+            ("GET", "/admin/backup")]
+da_rete = {p: chiama_da("10.0.0.99", m, p) for m, p in percorsi}
+check("router di Admin, Regia, Accessi e Backup: 403 a un dispositivo in rete anche senza il middleware",
+      all(s == 403 for s in da_rete.values()), str(da_rete))
+check("...e il computer server li apre", chiama_da("127.0.0.1", "GET", "/regia/1") == 200)
+
 # ============================================================================================
 # 4. Accesso: nessun indizio dal tempo di risposta
 # ============================================================================================
