@@ -453,6 +453,28 @@ r(pd, api)
 check("...l'account del display pubblico sì (è il PC del proiettore)",
       db("SELECT ip_address FROM displays WHERE id=?", (pub_disp,)) == [(REMOTE_IP,)])
 
+# raffica di richieste da un account di squadra (su una connessione sola, come farebbe un attaccante)
+cookie_sq = "; ".join(f"{c.name}={c.value}" for h in sq.handlers if isinstance(h, urllib.request.HTTPCookieProcessor)
+                      for c in h.cookiejar)
+conn = http.client.HTTPSConnection(REMOTE_IP, TLS_PORT, context=tls_context(), timeout=10)
+stati = []
+t0 = time.time()
+for _ in range(400):
+    conn.request("GET", api, headers={"Cookie": cookie_sq})
+    risp = conn.getresponse()
+    risp.read()
+    stati.append(risp.status)
+durata = time.time() - t0
+conn.close()
+t1 = time.time()
+locale = req(f"/display/api/1/schermo/{pub_disp}/stato")[0]
+check("raffica di 400 richieste da un account di squadra: oltre la scorta rifiutate subito (429)",
+      stati.count(429) > 100 and stati[:50].count(200) == 50, f"{stati.count(200)} ok, {stati.count(429)} rifiutate in {durata:.1f} s")
+check("...il computer server non ne risente", locale == 200 and time.time() - t1 < 1)
+time.sleep(1.5)
+ritmo = [r(sq, api)[0] for _ in range(3) if not time.sleep(0.5)]
+check("...e al ritmo di una pagina (2 al secondo) la squadra torna a ricevere i dati", ritmo == [200, 200, 200], str(ritmo))
+
 # X-Forwarded-For con un server avviato su un computer dove FORWARDED_ALLOW_IPS=* (variabile letta da uvicorn)
 import os  # noqa: E402
 import socket  # noqa: E402

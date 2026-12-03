@@ -204,6 +204,43 @@ class LimiteCorpo:
 app.add_middleware(LimiteCorpo)
 
 
+class LimiteFrequenza:
+    """Gli altri dispositivi fanno al massimo RITMO richieste al secondo (con una scorta di SCORTA): una pagina
+    aperta ne fa una ogni 1-2 secondi. Chi ne manda di più (anche una squadra con il suo account) riceve 429 subito,
+    senza database né calcoli: altrimenti una raffica di richieste terrebbe occupato il server e rallenterebbe
+    display e inserimenti di tutti durante la gara. Esclusi i file statici e il computer server."""
+    RITMO, SCORTA = 20.0, 100.0
+
+    def __init__(self, app):
+        self.app = app
+        self._secchi: dict[str, tuple[float, float]] = {}  # indirizzo -> (gettoni, ultimo aggiornamento)
+        self._segnalate: dict[str, float] = {}
+
+    async def __call__(self, scope, receive, send):
+        ip = (scope.get("client") or ("",))[0]
+        if scope["type"] != "http" or ip in auth.LOOPBACK or scope.get("path", "").startswith("/static/"):
+            return await self.app(scope, receive, send)
+        adesso = time.monotonic()
+        gettoni, prima = self._secchi.get(ip, (self.SCORTA, adesso))
+        gettoni = min(self.SCORTA, gettoni + (adesso - prima) * self.RITMO)
+        if len(self._secchi) > 10000:
+            self._secchi.clear()
+        if gettoni < 1:
+            self._secchi[ip] = (gettoni, adesso)
+            if adesso - self._segnalate.get(ip, -60.0) >= 60:
+                if len(self._segnalate) > 1000:
+                    self._segnalate.clear()
+                self._segnalate[ip] = adesso
+                auth.events.add(f"{ip}: troppe richieste al secondo, alcune rifiutate")
+            return await PlainTextResponse("Troppe richieste: riprovare tra poco", status_code=429,
+                                           headers={"Retry-After": "1"})(scope, receive, send)
+        self._secchi[ip] = (gettoni - 1, adesso)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(LimiteFrequenza)
+
+
 def _safe_next(nxt: str) -> str:
     """Pagina a cui tornare dopo l'accesso: solo un percorso di questo server. Niente "//" o "\\" (un altro
     sito per il browser) né caratteri di controllo (i browser tolgono tabulazioni e a capo: "/\\t/sito")."""

@@ -187,6 +187,9 @@ Gare di Mate protegge la gara anche da chi è collegato alla stessa rete e conos
 - moduli inviati da altri siti, pagine incorporate in altri siti e nomi di server falsi sono rifiutati;
 - gli altri dispositivi possono inviare solo richieste piccole (le risposte, l'accesso): una richiesta
   enorme viene rifiutata prima di essere letta, così nessuno può esaurire la memoria del server;
+- ogni dispositivo in rete può fare al massimo una ventina di richieste al secondo (una pagina aperta ne
+  fa una ogni 1-2 secondi): chi ne manda una raffica, anche con un account valido, viene respinto
+  subito, senza rallentare il server per gli altri;
 - nomi di squadre, città e problemi sono mostrati sempre come testo, anche se contengono codice
   (per esempio arrivando da un elenco incollato o da un file importato);
 - un file da importare può arrivare da chiunque: vengono rifiutati i file che contengono codice che
