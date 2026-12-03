@@ -2,7 +2,8 @@
 
 Un solo formato per tutto: un file SQLite con la stessa struttura del database del programma, che
 contiene una gara o più gare (con squadre, problemi, consegne, jolly, bonus, avanzamenti e display),
-senza password, accessi e impostazioni. Esportare, fare un backup e importare usano quel formato, e
+senza l'account admin, gli accessi dei dispositivi e le impostazioni. Gli account della gara (display
+pubblico e squadre, con le password leggibili) ci sono solo nei backup, non nei file esportati. Esportare, fare un backup e importare usano quel formato, e
 ripristinare un backup è importarlo.
 
 Cartelle (dentro DATA_DIR/backup):
@@ -123,8 +124,10 @@ def _data(valore) -> datetime | None:
     return datetime.fromisoformat(str(valore))
 
 
-def esporta(dest: Path, comp_ids: list[int] | None = None, tipo: str = "esportazione", sorgente: Path | None = None):
-    """Scrive in `dest` le gare indicate (tutte se None) con la struttura del database del programma."""
+def esporta(dest: Path, comp_ids: list[int] | None = None, tipo: str = "esportazione", sorgente: Path | None = None,
+            account: bool = False):
+    """Scrive in `dest` le gare indicate (tutte se None) con la struttura del database del programma.
+    account=True (solo i backup) aggiunge gli account delle gare, con le loro password leggibili."""
     sorgente = sorgente or DB_PATH
 
     def crea(tmp: Path):
@@ -144,6 +147,9 @@ def esporta(dest: Path, comp_ids: list[int] | None = None, tipo: str = "esportaz
             for tabella in TABELLE_GARA:
                 conn.execute(f"INSERT INTO main.{tabella} SELECT * FROM src.{tabella}"
                              + filtro.format(col="competition_id"), param)
+            if account and _ha_tabella(conn, "src", "accounts"):
+                conn.execute("INSERT INTO main.accounts SELECT * FROM src.accounts WHERE competition_id IS NOT NULL"
+                             + filtro.replace(" WHERE ", " AND ").format(col="competition_id"), param)
             conn.row_factory = sqlite3.Row
             adesso = datetime.utcnow()
             tempi = {r["uid"]: _elapsed(dict(r), adesso) for r in conn.execute("SELECT * FROM main.competitions")}
@@ -159,12 +165,16 @@ def esporta(dest: Path, comp_ids: list[int] | None = None, tipo: str = "esportaz
     _scrivi_atomico(crea, dest)
 
 
+def _ha_tabella(conn, schema: str, tabella: str) -> bool:
+    return conn.execute(f"SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name=?", (tabella,)).fetchone() is not None
+
+
 # --- backup automatici ---
 
 def backup_finale(comp):
     """Backup definitivo della gara (alla fine, a ogni calcolo della classifica finale, all'archiviazione)."""
     dest = GARE / f"{nome_gara(comp)}.db"
-    esporta(dest, [comp.id], tipo="finale")
+    esporta(dest, [comp.id], tipo="finale", account=True)
     for vecchio in _trova(GARE, comp, file=True):  # nome cambiato: il backup vecchio è sostituito dal nuovo
         if vecchio != dest:
             vecchio.unlink(missing_ok=True)
@@ -175,7 +185,7 @@ def copia_prima_di(comp, motivo: str) -> Path:
     """Copia permanente di una gara prima di eliminarla o sostituirla."""
     stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
     dest = ELIMINATE / f"{nome_gara(comp)} - {motivo} il {stamp}.db"
-    esporta(dest, [comp.id], tipo=motivo)
+    esporta(dest, [comp.id], tipo=motivo, account=True)
     return dest
 
 
@@ -211,7 +221,7 @@ def backup_minuto(comp, minuto: int) -> Path:
     """Backup al minuto di gara indicato, poi pulizia di quelli non più necessari."""
     cartella = cartella_durante(comp)
     dest = cartella / f"minuto-{minuto:03d}.db"
-    esporta(dest, [comp.id], tipo="durante la gara")
+    esporta(dest, [comp.id], tipo="durante la gara", account=True)
     file = {m: p for p in cartella.glob("minuto-*.db") if (m := _minuto(p)) is not None}
     tenere = da_tenere(list(file))
     for m, p in file.items():
@@ -605,8 +615,10 @@ def _copia_gara(conn, g: GaraNelFile, scelta: str, meta: dict, adesso: datetime)
             riga[c] = None
     colonne = [c for c in riga if c in cols_db and c != "id"]
 
+    vecchie_squadre: dict[int, int] = {}  # sostituisci: id -> numero delle squadre di prima (per gli account)
     if scelta == "sostituisci":
         comp_id = g.conflitto_id
+        vecchie_squadre = dict(conn.execute("SELECT id, number FROM main.teams WHERE competition_id = ?", (comp_id,)))
         for tabella in TABELLE_GARA:
             if tabella != "displays":  # i display restano: gli schermi già collegati continuano a funzionare
                 conn.execute(f"DELETE FROM main.{tabella} WHERE competition_id = ?", (comp_id,))
@@ -638,4 +650,39 @@ def _copia_gara(conn, g: GaraNelFile, scelta: str, meta: dict, adesso: datetime)
                                [r[k] for k in c])
             if tabella in mappe:
                 mappe[tabella][vecchio] = cur.lastrowid
+    _copia_account(conn, g, scelta, comp_id, mappe["teams"], vecchie_squadre)
     return comp_id
+
+
+def _copia_account(conn, g: GaraNelFile, scelta: str, comp_id: int, nuove_squadre: dict[int, int],
+                   vecchie_squadre: dict[int, int]):
+    """Account della gara: quelli del file (un backup) con le squadre ricollegate e un nome nuovo se il loro è
+    già usato; se il file non ne ha (un file esportato) e la gara viene sostituita, restano i suoi, ricollegati
+    alle squadre con lo stesso numero."""
+    righe = _righe(conn, "SELECT * FROM f.accounts WHERE competition_id = ?", (g.id,)) if _ha_tabella(conn, "f", "accounts") else []
+    presenti = [r[0] for r in conn.execute("SELECT id FROM main.accounts WHERE competition_id = ?", (comp_id,))]
+    if not righe:
+        if scelta == "sostituisci" and presenti:
+            per_numero = dict(conn.execute("SELECT number, id FROM main.teams WHERE competition_id = ?", (comp_id,)))
+            for acc_id, squadre in conn.execute("SELECT id, team_ids_json FROM main.accounts WHERE competition_id = ?",
+                                                (comp_id,)).fetchall():
+                vecchie = json.loads(squadre) if squadre else []
+                nuove = [per_numero[vecchie_squadre[t]] for t in vecchie
+                         if t in vecchie_squadre and vecchie_squadre[t] in per_numero]
+                conn.execute("UPDATE main.accounts SET team_ids_json = ? WHERE id = ?", (json.dumps(sorted(nuove)), acc_id))
+        return
+    if presenti:  # sostituisci: gli account di prima lasciano il posto a quelli del backup
+        segni = ",".join("?" * len(presenti))
+        conn.execute(f"DELETE FROM main.access_sessions WHERE account_id IN ({segni})", presenti)
+        conn.execute(f"DELETE FROM main.accounts WHERE id IN ({segni})", presenti)
+    cols = set(_colonne(conn, "accounts"))
+    for r in righe:
+        r.pop("id", None)
+        r["competition_id"] = comp_id
+        vecchie = json.loads(r.get("team_ids_json") or "[]")
+        r["team_ids_json"] = json.dumps(sorted(nuove_squadre[t] for t in vecchie if t in nuove_squadre))
+        base = r["username"].rsplit("-", 1)[0] if "-" in r["username"] else r["username"]
+        while conn.execute("SELECT 1 FROM main.accounts WHERE username = ?", (r["username"],)).fetchone():
+            r["username"] = f"{base}-{''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(3))}"
+        c = [k for k in r if k in cols]
+        conn.execute(f"INSERT INTO main.accounts ({', '.join(c)}) VALUES ({', '.join('?' * len(c))})", [r[k] for k in c])

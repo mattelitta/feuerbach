@@ -18,7 +18,7 @@ def aspetta(cond, secondi: float = 10) -> bool:
 
 
 def password() -> bool:
-    return bool(db("SELECT 1 FROM settings WHERE key='access_password_hash'"))
+    return bool(db("SELECT 1 FROM accounts WHERE kind='admin' AND password_hash IS NOT NULL"))
 
 
 def fa(ore: float) -> str:
@@ -33,8 +33,8 @@ check("password impostata: l'attività parte da adesso e la home Admin dice quan
 
 # Un dispositivo collegato con una pagina aperta di recente tiene viva la password anche se è stata
 # impostata molto tempo fa.
-db("INSERT INTO access_sessions (token_hash, role, created_at, last_seen, ip, user_agent) "
-   "VALUES ('a', 'completo', ?, ?, '10.0.0.5', 'prova')", (fa(30), fa(2)))
+db("INSERT INTO access_sessions (token_hash, role, created_at, last_seen, ip, user_agent, account_id) "
+   "VALUES ('a', 'admin', ?, ?, '10.0.0.5', 'prova', (SELECT id FROM accounts WHERE kind='admin'))", (fa(30), fa(2)))
 db(f"UPDATE settings SET value=? WHERE key='{auth.K_ATTIVITA}'", (fa(30).replace(" ", "T"),))
 time.sleep(5)
 check("un dispositivo attivo da meno di 24 ore: password e accessi restano", password()

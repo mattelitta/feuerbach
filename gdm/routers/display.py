@@ -22,8 +22,25 @@ def get_client_ip(request: Request) -> str:
     return auth.client_ip(request) or "unknown"
 
 
+def _vai_al_pubblico(request: Request) -> RedirectResponse | None:
+    """Un account di gara apre solo il display pubblico della sua gara: ci va dritto."""
+    acc = auth.accesso(request)
+    if acc.completo:
+        return None
+    return RedirectResponse(auth.home_for(request.state.session) if acc.kind == auth.KIND_PUBBLICO
+                            else f"/display/{acc.competition_id}/schermo/{acc.public_display_id}"
+                            if acc.public_display_id else "/inserimento/", status_code=303)
+
+
+def _controlla_display(request: Request, disp: Display):
+    if not auth.accesso(request).display(disp):
+        raise HTTPException(status_code=403, detail="Questo account può aprire solo il display pubblico della sua gara")
+
+
 @router.get("/", response_class=HTMLResponse)
 async def display_home(request: Request, db: Session = Depends(get_db)):
+    if (vai := _vai_al_pubblico(request)) is not None:
+        return vai
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if not c.is_archived()]
     return templates.TemplateResponse("display/home.html", {"request": request, "comps": comps})
 
@@ -31,6 +48,8 @@ async def display_home(request: Request, db: Session = Depends(get_db)):
 @router.get("/{comp_id}", response_class=HTMLResponse)
 async def display_select(request: Request, comp_id: int, db: Session = Depends(get_db)):
     """Display selection: choose which named display this screen is."""
+    if (vai := _vai_al_pubblico(request)) is not None:
+        return vai
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
@@ -44,9 +63,10 @@ async def display_select(request: Request, comp_id: int, db: Session = Depends(g
 
 
 @router.get("/logo/{comp_id}")
-async def display_logo(comp_id: int, db: Session = Depends(get_db)):
+async def display_logo(request: Request, comp_id: int, db: Session = Depends(get_db)):
     """Logo personalizzato della gara. L'indirizzo contiene l'impronta del logo: si può tenere in memoria a
     lungo. Gli SVG non possono eseguire nulla (Content-Security-Policy che vieta tutto, sandbox)."""
+    auth.accesso(request).gara(comp_id)
     comp = db.get(Competition, comp_id)
     if not comp or not comp.logo_type or not comp.logo:
         raise HTTPException(status_code=404)
@@ -66,6 +86,7 @@ async def display_view(
     disp = db.get(Display, display_id)
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
+    _controlla_display(request, disp)
 
     # Update IP and last_seen
     disp.ip_address = get_client_ip(request)
@@ -106,12 +127,14 @@ async def display_api_stato(request: Request, comp_id: int, display_id: int, db:
     disp = db.get(Display, display_id)
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
+    _controlla_display(request, disp)
 
     disp.last_seen = datetime.utcnow()
     disp.ip_address = get_client_ip(request)  # ultimo dispositivo visto (per "ultimo contatto")
     collegamenti.segna(display_id, disp.ip_address)
     db.commit()
-    stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal,
+    # il display pubblico non è mai interno: lo vedono anche le squadre
+    stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal and not disp.is_public,
                          text_scale=disp.text_scale or 3)
     stato["schermo"] = info_schermo(request, disp)
     return stato
@@ -123,12 +146,14 @@ def info_schermo(request: Request, disp: Display) -> dict:
         accesso, ruolo = "Computer server (accesso completo)", "server"
     else:
         sessione = getattr(request.state, "session", None)
-        ruolo = sessione.role if sessione else ""
-        accesso = auth.ROLE_LABELS.get(ruolo, ruolo or "sconosciuto")
+        ruolo = sessione.kind if sessione else ""
+        accesso = auth.KIND_LABELS.get(ruolo, ruolo or "sconosciuto")
     # "Completo (inserimento e display)" -> in grande "Completo", sotto "inserimento e display"
     nome, _, dettaglio = accesso.partition(" (")
-    return {"nome": disp.name, "ip": disp.ip_address, "interno": bool(disp.internal),
-            "accesso": nome, "accesso_dettaglio": dettaglio.rstrip(")"), "ruolo": ruolo}
+    sessione = getattr(request.state, "session", None)
+    return {"nome": disp.name, "ip": disp.ip_address, "interno": bool(disp.internal) and not disp.is_public,
+            "accesso": nome, "accesso_dettaglio": dettaglio.rstrip(")"), "ruolo": ruolo,
+            "utente": sessione.username if sessione else ""}
 
 
 def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text_scale: int) -> dict:

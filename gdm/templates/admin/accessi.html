@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Accessi — {{ comp.name }}{% endblock %}
+{% block content %}
+{# Password nascosta, con un tasto per mostrarla (serve quando una squadra la perde). #}
+{% macro password(a) %}
+<span x-data="{ vedi: false }" class="inline-flex items-center gap-2 whitespace-nowrap">
+  <span x-show="vedi" x-cloak class="tabular-nums font-medium select-all">{{ a.password_plain }}</span>
+  <span x-show="!vedi" class="text-gray-400 tracking-widest" aria-hidden="true">••••••••</span>
+  <button type="button" class="link text-xs" @click="vedi = !vedi" x-text="vedi ? 'Nascondi' : 'Mostra'"
+          aria-label="Mostra o nascondi la password di {{ a.username }}"></button>
+</span>
+{% endmacro %}
+{% macro azioni(a, eliminabile=True) %}
+<div class="flex flex-wrap justify-end gap-x-3 gap-y-1 text-xs">
+  {% if a.kind == 'squadre' and not archiviata %}
+  <button type="button" class="link" onclick='apriSquadre({{ a.id }}, {{ a.team_ids|tojson }}, {{ a.username|tojson }})'>Squadre…</button>
+  {% endif %}
+  {% if not archiviata %}
+  <form method="post" action="/admin/gara/{{ comp.id }}/accessi/{{ a.id }}/password"
+        data-conferma="Nuova password per «{{ a.username }}»?&#10;&#10;La password di adesso non funzionerà più e i suoi dispositivi verranno scollegati." data-conferma-ok="Nuova password">
+    <button class="link">Nuova password</button>
+  </form>
+  {% endif %}
+  {% if collegati.get(a.id) %}
+  <form method="post" action="/admin/gara/{{ comp.id }}/accessi/{{ a.id }}/scollega"
+        data-conferma="Scollegare i dispositivi di «{{ a.username }}»?&#10;&#10;Per rientrare dovranno rifare l'accesso." data-conferma-ok="Scollega">
+    <button class="link">Scollega</button>
+  </form>
+  {% endif %}
+  {% if eliminabile %}
+  <form method="post" action="/admin/gara/{{ comp.id }}/accessi/{{ a.id }}/elimina"
+        data-conferma="Eliminare l'account «{{ a.username }}»?" data-conferma-ok="Elimina">
+    <button class="text-red-600 hover:underline">Elimina</button>
+  </form>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <div>
+    <h1 class="titolo-pagina">Accessi — {{ comp.name }}</h1>
+    {% if comp.date %}<span class="text-sm text-gray-500">{{ comp.date }}</span>{% endif %}
+  </div>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <a href="/admin/gara/{{ comp.id }}/accessi/stampa" target="_blank" class="btn btn-secondario btn-sm">Stampa le credenziali</a>
+    <a href="/admin/gara/{{ comp.id }}" class="text-sm text-gray-500 hover:underline">← Torna alla gara</a>
+  </div>
+</div>
+{% if request.query_params.get('errore') %}
+<div class="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4">{{ request.query_params.get('errore') }}</div>
+{% endif %}
+{% if request.query_params.get('esito') %}
+<div class="bg-green-100 border border-green-300 text-green-800 rounded-lg px-4 py-3 mb-4">{{ request.query_params.get('esito') }}</div>
+{% endif %}
+{% if archiviata %}
+<div class="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 mb-4 text-sm">
+  La gara è archiviata: i suoi account non funzionano (per riattivarli bisogna de-archiviarla).
+</div>
+{% endif %}
+
+<div class="bg-white rounded-lg border p-4 mb-4 text-sm text-gray-600 space-y-1">
+  <p>I dispositivi si collegano a <span class="font-mono font-semibold text-gray-800">{{ indirizzo }}</span> con nome utente e password.</p>
+  <p>L'account <strong>admin</strong> (password nella home Admin) apre tutto, in ogni momento. Gli account qui sotto
+    valgono solo per questa gara e finché non viene archiviata.</p>
+</div>
+
+<!-- Display pubblico -->
+<section class="bg-white rounded-lg border p-4 mb-4">
+  <h2 class="font-semibold mb-1">Display pubblico</h2>
+  <p class="text-sm text-gray-500 mb-3">Apre solo il display «Pubblico» della gara (per esempio il PC del proiettore in sala).</p>
+  {% if pubblico %}
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+    <span><span class="text-gray-500">Nome utente</span> <span class="font-mono font-semibold">{{ pubblico.username }}</span></span>
+    <span><span class="text-gray-500">Password</span> {{ password(pubblico) }}</span>
+    <span class="text-gray-500">{{ collegati.get(pubblico.id, 0) }} dispositivi collegati</span>
+    <span class="ml-auto">{{ azioni(pubblico, eliminabile=False) }}</span>
+  </div>
+  {% else %}
+  <p class="text-sm text-gray-400">Nessuno (la gara è archiviata).</p>
+  {% endif %}
+</section>
+
+<!-- Account delle squadre -->
+<section class="bg-white rounded-lg border p-4">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+    <h2 class="font-semibold">Account delle squadre ({{ account_squadre|length }})</h2>
+    {% if not archiviata %}
+    <div class="flex flex-wrap gap-2">
+      {% if scoperte %}
+      <form method="post" action="/admin/gara/{{ comp.id }}/accessi/per-squadra">
+        <button class="btn btn-primario btn-sm">Crea un account per ogni squadra ({{ scoperte|length }})</button>
+      </form>
+      {% endif %}
+      {% if account_squadre %}
+      <form method="post" action="/admin/gara/{{ comp.id }}/accessi/elimina-squadre"
+            data-conferma="Eliminare tutti i {{ account_squadre|length }} account delle squadre?&#10;&#10;I loro dispositivi verranno scollegati." data-conferma-ok="Elimina tutti">
+        <button class="btn btn-pericolo btn-sm">Elimina tutti</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <p class="text-sm text-gray-500 mb-3">Ognuno vede il display pubblico e inserisce risposte e jolly per le sue squadre,
+    solo nei tempi della gara (non in pausa, risposte fino alla fine, jolly fino alla loro scadenza). Non corregge
+    nulla; lo storico delle consegne delle sue squadre lo vede solo se è permesso nei parametri della gara
+    (ora: <strong>{{ 'sì' if comp.team_history_visible else 'no' }}</strong>, <a href="/admin/gara/{{ comp.id }}/modifica" class="link">cambia</a>).</p>
+
+  {% if account_squadre %}
+  <div class="overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead><tr class="text-left text-xs text-gray-500 border-b">
+      <th class="py-1.5 pr-3 font-medium">Nome utente</th><th class="py-1.5 pr-3 font-medium">Squadre</th>
+      <th class="py-1.5 pr-3 font-medium">Password</th><th class="py-1.5 pr-3 font-medium">Dispositivi</th><th></th>
+    </tr></thead>
+    <tbody class="divide-y">
+    {% for a in account_squadre %}
+      <tr>
+        <td class="py-2 pr-3 font-mono font-semibold whitespace-nowrap">{{ a.username }}</td>
+        <td class="py-2 pr-3">
+          {% for tid in a.team_ids if tid in squadre_per_id %}{% set t = squadre_per_id[tid] %}
+          <span class="whitespace-nowrap"><span class="tabular-nums text-gray-400">{{ "%02d"|format(t.number) }}</span> {{ t.name }}</span>{% if not loop.last %}, {% endif %}
+          {% else %}<span class="text-red-700">nessuna (squadre eliminate)</span>{% endfor %}
+        </td>
+        <td class="py-2 pr-3">{{ password(a) }}</td>
+        <td class="py-2 pr-3 tabular-nums text-gray-600">{{ collegati.get(a.id, 0) }}</td>
+        <td class="py-2">{{ azioni(a) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="text-sm text-gray-400 mb-2">Nessun account delle squadre.</p>
+  {% endif %}
+
+  {% if not archiviata and squadre %}
+  <details class="mt-4 pt-3 border-t" {% if request.query_params.get('errore') %}open{% endif %}>
+    <summary class="cursor-pointer select-none text-sm link w-fit">Nuovo account per alcune squadre…</summary>
+    <form method="post" action="/admin/gara/{{ comp.id }}/accessi/nuovo" class="mt-3 space-y-3">
+      <div class="max-w-sm">
+        <label class="block text-sm font-medium mb-1" for="nuovo-nome">Nome utente <span class="text-gray-400 font-normal">(facoltativo: se vuoto si crea da solo)</span></label>
+        <input id="nuovo-nome" name="username" maxlength="40" autocapitalize="none" spellcheck="false"
+               class="w-full border rounded px-3 py-2 font-mono text-sm" placeholder="es. inseritori-aula-2">
+      </div>
+      <fieldset>
+        <legend class="text-sm font-medium mb-1">Squadre</legend>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1">
+          {% for t in squadre %}
+          <label class="flex items-center gap-2 text-sm cursor-pointer select-none min-w-0">
+            <input type="checkbox" name="squadre" value="{{ t.id }}" class="w-4 h-4 shrink-0">
+            <span class="truncate"><span class="tabular-nums text-gray-400">{{ "%02d"|format(t.number) }}</span> {{ t.name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <button class="btn btn-primario btn-sm">Crea l'account</button>
+      <p class="text-xs text-gray-500">La password si crea da sola (leggibile, es. «Eulero-Tangente-4821»).</p>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+<!-- Squadre di un account -->
+<dialog id="dialogo-squadre" class="rounded-2xl shadow-2xl p-0 w-[calc(100%_-_2rem)] max-w-2xl backdrop:bg-black/50">
+  <form id="form-squadre" method="post" class="p-6 space-y-4">
+    <h3 class="font-semibold">Squadre di <span id="squadre-nome" class="font-mono"></span></h3>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 max-h-[60vh] overflow-y-auto">
+      {% for t in squadre %}
+      <label class="flex items-center gap-2 text-sm cursor-pointer select-none min-w-0">
+        <input type="checkbox" name="squadre" value="{{ t.id }}" class="w-4 h-4 shrink-0" data-squadra="{{ t.id }}">
+        <span class="truncate"><span class="tabular-nums text-gray-400">{{ "%02d"|format(t.number) }}</span> {{ t.name }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-primario">Salva</button>
+      <button type="button" class="btn btn-secondario" onclick="document.getElementById('dialogo-squadre').close()">Annulla</button>
+    </div>
+  </form>
+</dialog>
+<script>
+function apriSquadre(id, squadre, nome) {
+  const d = document.getElementById('dialogo-squadre');
+  document.getElementById('form-squadre').action = '/admin/gara/{{ comp.id }}/accessi/' + id + '/squadre';
+  document.getElementById('squadre-nome').textContent = nome;
+  d.querySelectorAll('input[data-squadra]').forEach(c => { c.checked = squadre.includes(Number(c.dataset.squadra)); });
+  d.showModal();
+}
+</script>
+{% endblock %}

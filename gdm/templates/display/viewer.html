@@ -265,7 +265,9 @@ function renderTest() {
       ${s.interno
         ? voce('Tipo di schermo', 'Interno', 'Ignora l\'oscuramento: classifica e punteggi sempre visibili', 'test-interno')
         : voce('Tipo di schermo', 'Pubblico', 'Durante l\'oscuramento la classifica resta nascosta')}
-      ${voce('Accesso', escapeHtml(s.accesso || ''), escapeHtml(s.accesso_dettaglio ? s.accesso_dettaglio[0].toUpperCase() + s.accesso_dettaglio.slice(1) : ''))}
+      ${voce('Accesso', escapeHtml(s.accesso || ''),
+             escapeHtml((s.utente ? 'Account «' + s.utente + '»' + (s.accesso_dettaglio ? ': ' : '') : '')
+                        + (s.accesso_dettaglio ? (s.utente ? s.accesso_dettaglio : s.accesso_dettaglio[0].toUpperCase() + s.accesso_dettaglio.slice(1)) : '')))}
     </div>
   </div>`;
 }

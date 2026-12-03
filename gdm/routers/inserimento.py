@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from gdm import auth
 from gdm.cache import state_cache
 from gdm.database import get_db
 from gdm import firma
@@ -27,6 +28,9 @@ def get_comp_or_404(comp_id: int, db: Session) -> Competition:
 
 @router.get("/", response_class=HTMLResponse)
 async def inserimento_home(request: Request, db: Session = Depends(get_db)):
+    acc = auth.accesso(request)
+    if not acc.completo:  # un account di gara va dritto alla sua gara
+        return RedirectResponse(f"/inserimento/{acc.competition_id}", status_code=303)
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if not c.is_archived()]
     return templates.TemplateResponse("inserimento/home.html", {
         "request": request, "comps": comps, "firma": firma.elenco(db), "firma_url": "/inserimento/api/firma",
@@ -57,6 +61,25 @@ def require_started(comp: Competition):
 def require_open(comp: Competition):
     if comp.insertions_locked:
         raise InputError("La gara è archiviata: non si accettano più inserimenti.")
+
+
+def require_tempi(comp: Competition, acc: auth.Accesso, jolly: bool = False):
+    """Gli account delle squadre inseriscono solo nei tempi della gara: a gara in corso (non in pausa), le
+    risposte fino alla fine e i jolly fino alla loro scadenza. Admin e computer server sempre."""
+    if acc.completo:
+        return
+    if comp.status == "paused":
+        raise InputError("La gara è in pausa: si potrà inserire quando riparte.")
+    fine = comp.duration_minutes * 60
+    if comp.status == "ended" or comp.elapsed_seconds() >= fine:
+        raise InputError("La gara è terminata: non si possono più inserire risposte né jolly.")
+    if jolly and comp.elapsed_seconds() >= comp.jolly_time_minutes * 60:
+        raise InputError("Il tempo per scegliere il jolly è scaduto.")
+
+
+def require_squadra(acc: auth.Accesso, team: Team):
+    if not acc.squadra(team.id):
+        raise InputError(f"Questo account non può inserire per la squadra {team.number:02d}.")
 
 
 def _numero(valore: str, cosa: str) -> int:
@@ -94,9 +117,10 @@ def _risposta(answer: str) -> str:
     return answer.zfill(4)
 
 
-def _stato(comp: Competition) -> dict:
-    """Stato della gara per la pagina di inserimento (aggiornata ogni 2 s)."""
-    teams = {t.id: t.number for t in comp.teams}
+def _stato(comp: Competition, acc: auth.Accesso) -> dict:
+    """Stato della gara per la pagina di inserimento (aggiornata ogni 2 s). Un account di gara riceve solo i
+    jolly delle sue squadre (quelli delle altre restano segreti)."""
+    teams = {t.id: t.number for t in comp.teams if acc.squadra(t.id)}
     problems = {p.id: p.number for p in comp.problems}
     return {
         "status": comp.status,
@@ -119,14 +143,18 @@ def _problema_jolly_predefinito(comp: Competition) -> Problem | None:
 
 
 @router.get("/{comp_id}/stato")
-async def inserimento_stato(comp_id: int, db: Session = Depends(get_db)):
-    return _stato(get_comp_or_404(comp_id, db))
+async def inserimento_stato(request: Request, comp_id: int, db: Session = Depends(get_db)):
+    acc = auth.accesso(request)
+    acc.inserimento(comp_id)
+    return _stato(get_comp_or_404(comp_id, db), acc)
 
 
 @router.get("/{comp_id}", response_class=HTMLResponse)
 async def inserimento_main(request: Request, comp_id: int, db: Session = Depends(get_db)):
+    acc = auth.accesso(request)
+    acc.inserimento(comp_id)
     comp = get_comp_or_404(comp_id, db)
-    teams = sorted(comp.teams, key=lambda t: t.number)
+    teams = sorted((t for t in comp.teams if acc.squadra(t.id)), key=lambda t: t.number)
     problems = sorted(comp.problems, key=lambda p: p.number)
     default = _problema_jolly_predefinito(comp)
     return templates.TemplateResponse("inserimento/main.html", {
@@ -134,16 +162,22 @@ async def inserimento_main(request: Request, comp_id: int, db: Session = Depends
         "comp": comp,
         "teams": teams,
         "problems": problems,
-        "stato": _stato(comp),
+        "stato": _stato(comp, acc),
         "squadre": [{"n": t.number, "nome": t.name} for t in teams],
         "jolly_predefinito": default.number if default else None,
         "started": comp.status != "created",
+        "limitato": not acc.completo,  # account delle squadre: solo le sue squadre, solo nei tempi
+        "squadra_fissa": teams[0].number if not acc.completo and len(teams) == 1 else None,
+        "storico": acc.completo or comp.team_history_visible,
+        "corregge": acc.corregge,
     })
 
 
 @router.post("/{comp_id}/jolly-mancanti")
 async def inserimento_jolly_mancanti(request: Request, comp_id: int, db: Session = Depends(get_db)):
-    """Allo scadere del tempo dei jolly: assegna il problema predefinito a chi non ha scelto."""
+    """Allo scadere del tempo dei jolly: assegna il problema predefinito a chi non ha scelto (solo admin)."""
+    if not auth.accesso(request).corregge:
+        raise HTTPException(status_code=403, detail="Solo l'account admin può assegnare i jolly mancanti")
     comp = get_comp_or_404(comp_id, db)
     problem = _problema_jolly_predefinito(comp)
     try:
@@ -175,10 +209,14 @@ async def inserimento_jolly(
     problem_number: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    acc = auth.accesso(request)
+    acc.inserimento(comp_id)
     comp = get_comp_or_404(comp_id, db)
     try:
         require_started(comp)
+        require_tempi(comp, acc, jolly=True)
         team = _team(db, comp_id, team_number)
+        require_squadra(acc, team)
         problem = _problem(db, comp_id, problem_number)
     except InputError as e:
         return _torna(f"/inserimento/{comp_id}", f"Jolly non registrato. {e}")
@@ -209,10 +247,14 @@ async def inserimento_soluzione(
     answer: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    acc = auth.accesso(request)
+    acc.inserimento(comp_id)
     comp = get_comp_or_404(comp_id, db)
     try:
         require_started(comp)
+        require_tempi(comp, acc)
         team = _team(db, comp_id, team_number)
+        require_squadra(acc, team)
         problem = _problem(db, comp_id, problem_number)
         answer = _risposta(answer)
     except InputError as e:
@@ -241,6 +283,12 @@ async def inserimento_soluzione(
     return RedirectResponse(f"/inserimento/{comp_id}#risposte", status_code=303)
 
 
+def _solo_correzioni(request: Request):
+    """Correggere ed eliminare consegne: solo account admin e computer server."""
+    if not auth.accesso(request).corregge:
+        raise HTTPException(status_code=403, detail="Questo account non può correggere le consegne")
+
+
 def _consegne_url(comp_id: int, request: Request) -> str:
     """URL dello storico che conserva i filtri attivi (passati come query string)."""
     query = _filtri(request)
@@ -257,12 +305,17 @@ async def inserimento_consegne(
     ordine: str = "",
     db: Session = Depends(get_db),
 ):
+    acc = auth.accesso(request)
+    acc.inserimento(comp_id)
     comp = get_comp_or_404(comp_id, db)
+    if not acc.completo and not comp.team_history_visible:
+        raise HTTPException(status_code=403, detail="Lo storico delle consegne non è visibile agli account delle squadre")
     # Le select inviano "" per "tutte": i filtri vuoti o non numerici sono ignorati.
     squadra = int(squadra) if squadra.isdigit() else None
     problema = int(problema) if problema.isdigit() else None
     filtri_attivi = squadra is not None or problema is not None or mie
-    ordered = sorted(comp.submissions, key=lambda s: (s.game_seconds, s.submitted_at))
+    # un account delle squadre vede solo le consegne delle sue squadre (numerate tra loro)
+    ordered = sorted((s for s in comp.submissions if acc.squadra(s.team_id)), key=lambda s: (s.game_seconds, s.submitted_at))
     # Voci: (chiave di ordinamento, tipo, numero cronologico, oggetto). A parità di tempo di gara
     # le consegne vengono prima dell'avanzamento fatto in quello stesso istante.
     voci = [
@@ -287,7 +340,8 @@ async def inserimento_consegne(
         "total": len(ordered),
         "teams": {t.id: t for t in comp.teams},
         "problems": {p.id: p for p in comp.problems},
-        "teams_sorted": sorted(comp.teams, key=lambda t: t.number),
+        "teams_sorted": sorted((t for t in comp.teams if acc.squadra(t.id)), key=lambda t: t.number),
+        "corregge": acc.corregge,
         "problems_sorted": sorted(comp.problems, key=lambda p: p.number),
         "f_squadra": squadra,
         "f_problema": problema,
@@ -300,6 +354,7 @@ async def inserimento_consegne(
 async def inserimento_elimina_consegna(
     request: Request, comp_id: int, sub_id: int, db: Session = Depends(get_db)
 ):
+    _solo_correzioni(request)
     comp = get_comp_or_404(comp_id, db)
     sub = db.get(Submission, sub_id)
     if not sub or sub.competition_id != comp_id:
@@ -318,6 +373,7 @@ async def inserimento_elimina_consegna(
 async def inserimento_modifica_form(
     request: Request, comp_id: int, sub_id: int, db: Session = Depends(get_db)
 ):
+    _solo_correzioni(request)
     comp = get_comp_or_404(comp_id, db)
     sub = db.get(Submission, sub_id)
     if not sub or sub.competition_id != comp_id:
@@ -350,6 +406,7 @@ async def inserimento_modifica_consegna(
     answer: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    _solo_correzioni(request)
     comp = get_comp_or_404(comp_id, db)
     sub = db.get(Submission, sub_id)
     if not sub or sub.competition_id != comp_id:

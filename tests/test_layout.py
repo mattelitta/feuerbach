@@ -155,8 +155,12 @@ try:
         stato = "prima dell'inizio"
         for url in ["/accesso", "/admin", "/admin/crea", "/admin/archivio", "/admin/gara/1", "/admin/gara/1/modifica",
                     "/inserimento/1", "/inserimento/1/consegne", "/regia/1", "/display", "/display/1", "/admin/backup"]:
+            if url == "/admin/gara/1":
+                req("/admin/gara/1/accessi/per-squadra", {})  # account delle squadre (30) per la pagina Accessi
             verifica(normali, stato, url)
         verifica_display(normali, stato, ["test", "ranking", "team_list", "message"])
+        for url in ["/admin/gara/1/accessi", "/admin/gara/1/accessi/stampa"]:
+            verifica(normali, stato, url)
         verifica_finestra(finestre, stato, "/admin/gara/1", "di avvio", "document.getElementById('dialogo-avvio').showModal()",
                           "#dialogo-avvio", "#dialogo-avvio")
         verifica_finestra(finestre, stato, "/admin/gara/1", "di conferma",

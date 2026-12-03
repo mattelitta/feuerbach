@@ -164,6 +164,7 @@ async def conferma(request: Request, codice: str, db: Session = Depends(get_db))
         return RedirectResponse(f"/admin/backup/importa/{codice}?errore={quote(str(e))}", status_code=303)
     for comp_id in esito.id_toccati:
         state_cache.invalidate(comp_id)
+    auth.svuota_cache()  # account sostituiti: i loro dispositivi rifanno l'accesso
     return _torna(esito=esito.messaggio() or "Nessuna gara importata.")
 
 

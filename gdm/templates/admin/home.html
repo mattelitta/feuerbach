@@ -26,15 +26,16 @@
   </div>
   <div class="flex flex-wrap items-center gap-3">
     {% if access_password_set %}
-      <span class="text-sm text-blue-700 font-medium">Password di accesso impostata.</span>
+      <span class="text-sm text-blue-700 font-medium">Account <span class="font-mono">admin</span>: password impostata.</span>
     {% elif pulizia_password %}
       <span class="text-sm text-red-700 font-medium">Password cancellata il {{ data_ora_locale(pulizia_password) }}, dopo 24 ore
         senza attività dei dispositivi: per collegarli impostarne una nuova.</span>
     {% else %}
-      <span class="text-sm text-red-700 font-medium">Nessuna password: gli altri dispositivi non possono accedere.</span>
+      <span class="text-sm text-red-700 font-medium">Account <span class="font-mono">admin</span> senza password: con
+        admin non si può accedere (gli account delle gare sì).</span>
     {% endif %}
     <form method="post" action="/admin/password-accesso" class="flex gap-2 ml-auto"
-          {% if access_password_set %}data-conferma="Cambiare la password? Tutti i dispositivi collegati dovranno rifare l'accesso." data-conferma-ok="Cambia password"{% endif %}>
+          {% if access_password_set %}data-conferma="Cambiare la password dell'account admin? I dispositivi collegati come admin dovranno rifare l'accesso." data-conferma-ok="Cambia password"{% endif %}>
       <input name="password" type="password" required minlength="{{ min_password }}" placeholder="Nuova password (min. {{ min_password }})"
              class="border rounded px-3 py-1.5 text-sm">
       <button class="btn btn-primario btn-sm">
@@ -42,8 +43,10 @@
       </button>
     </form>
     {% if scadenza_password %}
-    <span class="text-xs text-blue-700 basis-full">Dopo 24 ore senza attività dei dispositivi la password viene cancellata
-      e tutti vengono scollegati: se nessuno si collega, succederà il {{ data_ora_locale(scadenza_password) }}.</span>
+    <span class="text-xs text-blue-700 basis-full">L'account admin (nome utente <span class="font-mono">admin</span>) apre
+      inserimento e display di tutte le gare; gli account per squadre e display pubblico si creano nella pagina di ogni gara,
+      sezione Accessi. Dopo 24 ore senza attività dei dispositivi la password di admin viene cancellata e tutti vengono
+      scollegati: se nessuno si collega, succederà il {{ data_ora_locale(scadenza_password) }}.</span>
     {% endif %}
   </div>
 </div>
@@ -53,7 +56,7 @@
   <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center gap-2">
     <span class="font-semibold">Dispositivi collegati ({{ sessioni|length }})</span>
     {% if blocchi %}<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800">Tentativi di accesso bloccati</span>{% endif %}
-    <span class="text-xs text-gray-500">Ogni accesso con la password è un dispositivo a sé, scollegabile da qui</span>
+    <span class="text-xs text-gray-500">Ogni accesso è un dispositivo a sé, scollegabile da qui</span>
   </summary>
   <div class="px-4 pb-4 space-y-4">
     {% if sessioni %}
@@ -61,7 +64,7 @@
       <thead><tr class="text-left text-gray-500 border-b">
         <th class="py-1.5 pr-3 font-medium">Indirizzo</th><th class="py-1.5 pr-3 font-medium">Dispositivo</th>
         <th class="py-1.5 pr-3 font-medium">Accesso</th><th class="py-1.5 pr-3 font-medium">Ultima attività</th>
-        <th class="py-1.5 pr-3 font-medium">Permessi</th><th></th>
+        <th class="py-1.5 pr-3 font-medium">Account</th><th></th>
       </tr></thead>
       <tbody class="divide-y">
       {% for r in sessioni %}
@@ -70,7 +73,10 @@
           <td class="py-1.5 pr-3">{{ r.browser }}</td>
           <td class="py-1.5 pr-3 text-gray-600">{{ ora_locale(r.s.created_at) }}</td>
           <td class="py-1.5 pr-3 text-gray-600">{{ ora_locale(r.s.last_seen) }}</td>
-          <td class="py-1.5 pr-3 text-gray-600">{{ r.ruolo }}</td>
+          <td class="py-1.5 pr-3 text-gray-600" title="{{ r.ruolo }}">
+            {% if r.account %}<span class="font-mono text-gray-800">{{ r.account.username }}</span>
+            {% if r.gara %}<span class="text-xs">({{ r.gara.name }})</span>{% endif %}{% else %}—{% endif %}
+          </td>
           <td class="py-1.5 text-right">
             <form method="post" action="/admin/dispositivi/{{ r.s.id }}/scollega"
                   data-conferma="Scollegare il dispositivo {{ r.s.ip }} ({{ r.browser }})?&#10;&#10;Per rientrare dovrà rifare l'accesso con la password." data-conferma-ok="Scollega">

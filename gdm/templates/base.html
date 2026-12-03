@@ -30,8 +30,10 @@
     <div class="order-last sm:order-none w-full sm:w-auto flex flex-wrap items-center gap-x-5 gap-y-1 whitespace-nowrap">
     {% block navlinks %}
     {# La sezione in cui ci si trova è in bianco e in grassetto. #}
+    {% set sessione = request.state.session %}
     {% set sezioni = [('/admin/', 'Admin'), ('/inserimento/', 'Inserimento'), ('/regia/', 'Regia'), ('/display/', 'Display')]
-                     if request.state.is_local else [('/inserimento/', 'Inserimento'), ('/display/', 'Display')] %}
+                     if request.state.is_local else ([('/display/', 'Display')] if sessione and sessione.kind == 'pubblico'
+                     else [('/inserimento/', 'Inserimento'), ('/display/', 'Display')]) %}
     {% for url, nome in sezioni %}
     <a href="{{ url }}" class="barra-link text-sm{% if request.url.path.startswith(url) %} attivo{% endif %}">{{ nome }}</a>
     {% endfor %}
@@ -41,6 +43,8 @@
       <button type="button" id="tasto-tema" onclick="cambiaTema()" title="Cambia tema solo su questo dispositivo"
               class="barra-link text-sm whitespace-nowrap"></button>
       {% if not request.state.is_local and request.url.path != '/accesso' %}
+      {% if request.state.session %}<span class="text-xs text-slate-400 whitespace-nowrap hidden sm:inline"
+            title="Account con cui questo dispositivo è collegato">{{ request.state.session.username }}</span>{% endif %}
       <a href="/esci" class="barra-link text-sm">Esci</a>
       {% endif %}
     </div>

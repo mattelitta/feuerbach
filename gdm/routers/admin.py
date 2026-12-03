@@ -91,10 +91,12 @@ def _torna_alla_home(esito: str | None = None, errore: str | None = None) -> Red
 async def admin_home(request: Request, db: Session = Depends(get_db)):
     require_localhost(request)
     from gdm import tls
-    from gdm.models import AccessSession
+    from gdm.models import AccessSession, Account
     tutte = db.query(Competition).order_by(Competition.created_at.desc()).all()
     comps = [c for c in tutte if not c.is_archived()]  # le archiviate stanno nella pagina dell'archivio
     sessioni = db.query(AccessSession).order_by(AccessSession.last_seen.desc()).all()
+    account = {a.id: a for a in db.query(Account)}
+    gare = {c.id: c for c in tutte}
     return templates.TemplateResponse("admin/home.html", {
         "request": request, "comps": comps, "archiviate": len(tutte) - len(comps), "local_ip": auth.get_local_ip(),
         "https_port": getattr(request.app.state, "https_port", None) or 8443,
@@ -104,7 +106,10 @@ async def admin_home(request: Request, db: Session = Depends(get_db)):
         "pulizia_password": auth.ultima_pulizia(db),
         "min_password": auth.MIN_PASSWORD,
         "sessioni": [{"s": s, "browser": _descrivi_browser(s.user_agent),
-                      "ruolo": auth.ROLE_LABELS.get(s.role, s.role)} for s in sessioni],
+                      "account": account.get(s.account_id),
+                      "gara": gare.get(account[s.account_id].competition_id) if s.account_id in account else None,
+                      "ruolo": auth.KIND_LABELS.get(account[s.account_id].kind, "") if s.account_id in account else ""}
+                     for s in sessioni],
         "eventi": auth.events.recent(15),
         "blocchi": auth.limiter.active_locks(),
         "firma": firma.elenco(db, sessioni=True), "firma_url": "/admin/api/firma?sessioni=1",
@@ -239,6 +244,7 @@ async def admin_crea(
     final_reveal_count: int = Form(3),
     display_theme: str = Form("light"),
     jolly_reveal: str = Form("immediate"),
+    storico_squadre: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -270,11 +276,14 @@ async def admin_crea(
         final_reveal_count=final_reveal_count,
         display_theme=display_theme if display_theme in ('dark', 'light') else 'dark',
         jolly_reveal=jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate',
+        team_history_visible=bool(storico_squadre),
         status="created",
     )
     db.add(comp)
     db.commit()
     db.refresh(comp)
+    from gdm import account
+    account.assicura_pubblico(db, comp)  # display "Pubblico" e il suo account
     return RedirectResponse(f"/admin/gara/{comp.id}/modifica#squadre", status_code=303)
 
 
@@ -285,8 +294,13 @@ async def admin_gara(request: Request, comp_id: int, db: Session = Depends(get_d
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
+    from gdm import account
+    if not comp.is_archived():
+        account.assicura_pubblico(db, comp)  # gare create prima degli account
     return templates.TemplateResponse("admin/gara.html", {
         "request": request, "comp": comp,
+        "account_squadre": [a for a in comp.accounts if a.kind == auth.KIND_SQUADRE],
+        "squadre_senza_account": len(comp.teams) - len(account.squadre_coperte(comp) & {t.id for t in comp.teams}),
         "firma": firma.gara(comp), "firma_url": f"/admin/api/gara/{comp_id}/firma",
     })
 
@@ -325,6 +339,7 @@ async def admin_modifica(
     final_reveal_count: int = Form(3),
     display_theme: str = Form("dark"),
     jolly_reveal: str = Form("immediate"),
+    storico_squadre: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -359,6 +374,7 @@ async def admin_modifica(
     comp.final_reveal_count = final_reveal_count
     comp.display_theme = display_theme if display_theme in ('dark', 'light') else 'dark'
     comp.jolly_reveal = jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate'
+    comp.team_history_visible = bool(storico_squadre)
     db.commit()
     state_cache.invalidate(comp_id)
     return RedirectResponse(f"/admin/gara/{comp_id}", status_code=303)
@@ -377,6 +393,8 @@ async def admin_elimina(request: Request, comp_id: int, db: Session = Depends(ge
         log.exception("Copia della gara %s prima dell'eliminazione non riuscita", comp_id)
         return _torna_alla_gara(comp_id, errore="Non è stato possibile salvare una copia della gara, "
                                 "quindi non è stata eliminata. Controllare lo spazio sul disco.")
+    for a in comp.accounts:  # i dispositivi collegati con gli account della gara
+        auth.revoke_account(db, a.id)
     db.delete(comp)
     db.commit()
     return RedirectResponse("/admin/", status_code=303)
@@ -446,6 +464,7 @@ async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_
         display_theme=orig.display_theme,
         jolly_reveal=orig.jolly_reveal,
         logo=orig.logo, logo_type=orig.logo_type, logo_version=orig.logo_version,
+        team_history_visible=orig.team_history_visible,
         status="created",
     )
     db.add(new_comp)
@@ -455,6 +474,8 @@ async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_
     for p in orig.problems:
         db.add(Problem(competition_id=new_comp.id, number=p.number, name=p.name, answer=p.answer))
     db.commit()
+    from gdm import account
+    account.assicura_pubblico(db, new_comp)  # gli account non si copiano: display pubblico e il suo account nuovi
     return RedirectResponse(f"/admin/gara/{new_comp.id}", status_code=303)
 
 
@@ -912,6 +933,7 @@ async def admin_archivio(
     comp.archived_manual = archiviata == "1"
     db.commit()
     state_cache.invalidate(comp_id)
+    auth.svuota_cache()  # archiviata: gli account della gara smettono subito di funzionare
     if comp.archived_manual:
         try:
             backup.archiviata(comp)  # backup definitivo aggiornato, via i backup fatti durante la gara

@@ -32,7 +32,7 @@ def raw(url, data=None, headers=None, op=None):
 
 
 def entra(op):
-    return r("/accesso", {"password": PASSWORD, "next": "/inserimento/"}, op=op)
+    return r("/accesso", {"username": "admin", "password": PASSWORD, "next": "/inserimento/"}, op=op)
 
 
 # --- certificato ---
@@ -129,13 +129,13 @@ check("'Scollega tutti': nessuno resta dentro",
 # --- limite ai tentativi ---
 c = opener()
 for _ in range(5):
-    r("/accesso", {"password": "sbagliata", "next": "/"}, op=c)
+    r("/accesso", {"username": "admin", "password": "sbagliata", "next": "/"}, op=c)
 st, _, b = entra(c)
 check("dopo 5 password errate anche quella giusta è rifiutata per un po' (429)",
       st == 429 and "Troppi tentativi" in b)
 home = req("/admin/")[2]
 check("Admin: blocco segnalato con il tasto per toglierlo", "Tentativi di accesso bloccati" in home and "/admin/sicurezza/sblocca" in home)
-check("Admin: eventi recenti (password errata, blocco)", "password errata" in home and "bloccato per 60 s" in home)
+check("Admin: eventi recenti (accesso non riuscito, con il nome utente; blocco)", "accesso non riuscito (admin)" in home and "bloccato per 60 s" in home)
 req("/admin/sicurezza/sblocca", {})
 check("tolto il blocco, l'accesso funziona", entra(c)[0] == 303)
 

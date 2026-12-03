@@ -141,6 +141,13 @@
               <label class="block text-sm font-medium mb-1">Posizioni da rivelare</label>
               <input name="final_reveal_count" type="number" value="{{ comp.final_reveal_count }}" min="1" required class="w-full border rounded px-3 py-2">
             </div>
+            <div class="col-span-2">
+              <label class="flex items-start gap-2 text-sm cursor-pointer select-none">
+                <input type="checkbox" name="storico_squadre" value="1" class="w-4 h-4 mt-0.5" {% if comp.team_history_visible %}checked{% endif %}>
+                <span><span class="font-medium">Storico delle consegne visibile agli account delle squadre</span>
+                  <span class="block text-xs text-gray-500">Ognuno vede solo le consegne delle sue squadre, senza poterle correggere.</span></span>
+              </label>
+            </div>
           </div>
         </section>
       </div>

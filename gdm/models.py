@@ -43,6 +43,9 @@ class Competition(Base):
     blackout_manual: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     blackout_manual_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
+    # Account delle squadre: possono vedere lo storico delle consegne delle loro squadre (mai correggerle)
+    team_history_visible: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
+
     # Classification
     num_qualified: Mapped[int] = mapped_column(Integer, default=0)
     final_reveal_count: Mapped[int] = mapped_column(Integer, default=3)  # positions revealed one by one
@@ -96,6 +99,11 @@ class Competition(Base):
     displays: Mapped[list["Display"]] = relationship("Display", back_populates="competition", cascade="all, delete-orphan")
     time_adjustments: Mapped[list["TimeAdjustment"]] = relationship(
         "TimeAdjustment", back_populates="competition", cascade="all, delete-orphan")
+    accounts: Mapped[list["Account"]] = relationship("Account", back_populates="competition", cascade="all, delete-orphan")
+
+    def public_display(self) -> "Display | None":
+        """Il display "Pubblico" della gara (quello che vedono l'account del display pubblico e le squadre)."""
+        return next((d for d in self.displays if d.is_public), None)
 
     @property
     def first_delivery_bonuses(self) -> list[int]:
@@ -310,6 +318,9 @@ class Display(Base):
     # Schermo interno (es. sala dello staff), scelto dalla regia: ignora l'oscuramento e mostra
     # sempre classifica e punteggi. Non va usato per schermi visibili al pubblico.
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
+    # Il display "Pubblico" che ogni gara ha di default: lo apre l'account del display pubblico e lo vedono gli
+    # account delle squadre. Non si può eliminare né rendere interno (mostrerebbe i punteggi oscurati alle squadre).
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
     # Più viste che si alternano ogni rotation_seconds secondi (scelte dalla regia). La vista del
     # momento la calcola il server dall'orologio (Display.view_now), così gli schermi con le stesse
     # impostazioni cambiano insieme anche a regia chiusa.
@@ -336,6 +347,44 @@ class Display(Base):
         return views[int((now if now is not None else time.time()) // secondi) % len(views)]
 
 
+class Account(Base):
+    """Un account con cui gli altri dispositivi della rete fanno l'accesso (nome utente e password).
+
+    - admin: uno solo, per tutto il programma; accesso completo a inserimento e display di tutte le gare, in
+      qualunque momento, con le correzioni. La password è cifrata (PBKDF2) e dopo 24 ore senza attività dei
+      dispositivi viene cancellata (auth.pulizia_inattivita).
+    - pubblico: uno per gara, creato con la gara; apre solo il display pubblico di quella gara.
+    - squadre: account di una gara per le squadre spuntate (team_ids_json): display pubblico e inserimento di
+      risposte e jolly solo per quelle squadre e solo nei tempi della gara; storico solo se la gara lo permette.
+    Le password degli account di gara sono leggibili (l'Admin le mostra se una squadra le perde). Gli account di
+    gara funzionano solo finché la gara non è archiviata.
+    """
+    __tablename__ = "accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # minuscolo
+    kind: Mapped[str] = mapped_column(String(12))  # admin | pubblico | squadre
+    competition_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("competitions.id"), nullable=True)
+    password_plain: Mapped[str | None] = mapped_column(String(100), nullable=True)  # account di gara
+    password_salt: Mapped[str | None] = mapped_column(String(64), nullable=True)    # admin
+    password_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)   # admin
+    team_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)          # squadre: [id, ...]
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    competition: Mapped["Competition | None"] = relationship("Competition", back_populates="accounts")
+
+    @property
+    def team_ids(self) -> list[int]:
+        try:
+            return [int(x) for x in json.loads(self.team_ids_json)] if self.team_ids_json else []
+        except (ValueError, TypeError):
+            return []
+
+    @team_ids.setter
+    def team_ids(self, valore: list[int]):
+        self.team_ids_json = json.dumps(sorted(set(int(x) for x in valore)))
+
+
 class AccessSession(Base):
     """Un accesso di un dispositivo della rete: uno per ogni login riuscito, revocabile dall'Admin.
 
@@ -354,3 +403,5 @@ class AccessSession(Base):
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(300), default="")
     device_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Account con cui il dispositivo ha fatto l'accesso (niente ForeignKey: la colonna arriva da una migrazione).
+    account_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)

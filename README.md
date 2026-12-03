@@ -114,18 +114,33 @@ Il server sarà accessibile su:
 |---|---|---|
 | Admin | `http://localhost:8000/admin/` | Solo dal computer server |
 | Regia | `http://localhost:8000/regia/` | Solo dal computer server |
-| Inserimento | `https://<ip-host>:8443/inserimento/` | Computer server + rete locale con password |
-| Display | `https://<ip-host>:8443/display/` | Computer server + rete locale con password |
+| Inserimento | `https://<ip-host>:8443/inserimento/` | Computer server + rete locale con un account |
+| Display | `https://<ip-host>:8443/display/` | Computer server + rete locale con un account |
 
 La porta 8000 serve il computer server (indirizzo `localhost`, il traffico non esce dal computer).
 Un altro dispositivo che la usa viene solo rimandato all'indirizzo HTTPS.
 
 ### Accesso dagli altri dispositivi
 
-La home Admin (e la finestra di avvio) mostra l'indirizzo a cui collegarsi e permette di impostare
-la **password di accesso** (almeno 8 caratteri). Ogni dispositivo diverso dal computer server deve
-inserirla una volta e può poi usare solo **Inserimento** e **Display** (Admin e Regia restano sul
-computer server). Finché la password non è impostata, gli altri dispositivi non possono accedere.
+La home Admin (e la finestra di avvio) mostra l'indirizzo a cui collegarsi. Ogni dispositivo diverso
+dal computer server fa l'accesso una volta con **nome utente e password** di un account; Admin e
+Regia restano sul computer server. Gli account:
+
+- **admin** (nome utente `admin`, password impostata nella home Admin, almeno 8 caratteri): uno solo,
+  apre inserimento e display di tutte le gare, inserisce in qualunque momento (anche dopo la fine) e
+  corregge le consegne. Aggiornando dalla versione 1.4, la vecchia password di accesso diventa la sua.
+- **Display pubblico**: ogni gara ha un display «Pubblico» e un account che apre solo quello (per il
+  PC del proiettore in sala). Il display pubblico non si può eliminare né rendere interno.
+- **Squadre**: account di una gara per una o più squadre (si creano nella pagina **Accessi** della
+  gara, anche uno per ogni squadra con un clic). Vedono il display pubblico e inseriscono risposte e
+  jolly solo per le loro squadre e solo nei tempi della gara: a gara in corso (non in pausa), le
+  risposte fino alla fine e i jolly fino alla loro scadenza. Non correggono nulla; lo storico delle
+  consegne delle loro squadre lo vedono solo se è permesso nei parametri della gara.
+
+Le password degli account di gara sono leggibili (pagina **Accessi**, tasto «Mostra»: serve se una
+squadra la perde) e si possono stampare su schede da ritagliare; «Nuova password» ne crea una nuova e
+scollega i dispositivi di quell'account. Gli account di una gara funzionano solo finché la gara non
+viene archiviata. Sono nei backup della gara, non nei file esportati con «Esporta».
 
 - **Collegamento cifrato (HTTPS).** Al primo avvio Gare di Mate crea un certificato per gli
   indirizzi di questo computer (cartella `certificato` nei dati; la chiave privata non lascia mai il
@@ -134,15 +149,16 @@ computer server). Finché la password non è impostata, gli altri dispositivi no
   l'indirizzo del computer). Per controllare di essere collegati proprio al computer server,
   l'impronta SHA-256 del certificato, nei dettagli del certificato nel browser, deve coincidere con
   quella mostrata nella home Admin e nella finestra di avvio.
-- **Un accesso per dispositivo.** Ogni accesso con la password crea una sessione propria (valida
-  finché il dispositivo la usa, scade dopo 30 giorni di inattività). In *Dispositivi collegati*
-  (home Admin) si vedono indirizzo, browser e ultima attività di ciascuno e si può scollegare un
-  singolo dispositivo o tutti. Cambiando la password vengono scollegati tutti.
-- **Password cancellata dopo 24 ore di inattività.** Se per 24 ore nessun dispositivo usa l'accesso
-  (nessuna pagina aperta, nessun nuovo accesso), la password viene cancellata e tutti i dispositivi
-  scollegati, anche se il programma è rimasto spento: una password della gara precedente non apre più
-  nulla. La home Admin mostra quando succederà; per la gara successiva se ne imposta una nuova.
-- **Tentativi limitati.** Dopo 5 password errate un indirizzo è bloccato per un minuto (poi per
+- **Un accesso per dispositivo.** Ogni accesso crea una sessione propria (valida finché il dispositivo
+  la usa, scade dopo 30 giorni di inattività). In *Dispositivi collegati* (home Admin) si vedono
+  indirizzo, browser, account e ultima attività di ciascuno e si può scollegare un singolo dispositivo
+  o tutti. Cambiando la password di un account vengono scollegati i suoi dispositivi.
+- **Password di admin cancellata dopo 24 ore di inattività.** Se per 24 ore nessun dispositivo usa
+  l'accesso (nessuna pagina aperta, nessun nuovo accesso), la password dell'account admin viene
+  cancellata e tutti i dispositivi scollegati, anche se il programma è rimasto spento. La home Admin
+  mostra quando succederà; per la gara successiva se ne imposta una nuova. Gli account delle gare
+  non cambiano (smettono di funzionare quando la loro gara viene archiviata).
+- **Tentativi limitati.** Dopo 5 accessi errati un indirizzo è bloccato per un minuto (poi per
   tempi crescenti); con molti errori da più indirizzi gli accessi sono sospesi per un minuto. Durante
   un blocco è rifiutata anche la password giusta. I blocchi e gli eventi recenti compaiono in
   *Dispositivi collegati*, con il tasto per togliere i blocchi.

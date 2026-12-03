@@ -184,12 +184,14 @@
           <span class="text-xs text-gray-400">Archiviata</span>
           {% else %}
           <div class="flex gap-2">
+            {% if corregge %}
             <a href="/inserimento/{{ comp.id }}/consegne/{{ sub.id }}/modifica{% if query %}?{{ query }}{% endif %}"
                class="link text-xs">Modifica</a>
             <form method="post" action="/inserimento/{{ comp.id }}/consegne/{{ sub.id }}/elimina{% if query %}?{{ query }}{% endif %}"
                   data-conferma="Eliminare questa consegna?" data-conferma-ok="Elimina">
               <button class="text-red-500 hover:underline text-xs">Elimina</button>
             </form>
+            {% endif %}
           </div>
           {% endif %}
         </td>

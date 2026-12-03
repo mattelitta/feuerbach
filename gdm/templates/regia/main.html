@@ -98,6 +98,10 @@
             <span class="text-xs px-2 py-0.5 rounded font-medium whitespace-nowrap {{ view_colors.get(disp.current_view, '') }}">
               {{ view_labels.get(disp.current_view, disp.current_view) }}</span>
             {% endif %}
+            {% if disp.is_public %}
+            <span class="text-xs px-2 py-0.5 rounded font-semibold whitespace-nowrap bg-blue-100 text-blue-800"
+                  title="Lo aprono l'account del display pubblico e gli account delle squadre: non si può eliminare né rendere interno">Pubblico</span>
+            {% endif %}
             {% if disp.internal %}
             <span class="text-xs px-2 py-0.5 rounded font-semibold whitespace-nowrap bg-amber-100 text-amber-800"
                   title="Ignora l'oscuramento: classifica, punteggi e jolly sempre visibili">Interno</span>
@@ -114,10 +118,12 @@
             {% else %}<span>○ Mai collegato</span>{% endif %}
           </div>
         </div>
+        {% if not disp.is_public %}
         <form method="post" action="/regia/{{ comp.id }}/display/{{ disp.id }}/elimina"
               data-conferma="Eliminare il display {{ disp.name }}?" data-conferma-ok="Elimina">
           <button class="text-red-400 hover:text-red-600 hover:bg-red-50 rounded w-7 h-7 leading-none" title="Elimina il display">✕</button>
         </form>
+        {% endif %}
       </div>
 
       <!-- Vista mostrata: una sola, oppure più viste che si alternano -->
@@ -174,6 +180,7 @@
             Alterna più viste
           </label>
         </form>
+        {% if not disp.is_public %}
         <form method="post" action="/regia/{{ comp.id }}/display/{{ disp.id }}/interno">
           <label class="flex items-center gap-2 text-sm cursor-pointer select-none px-2 py-1 rounded
                         {% if disp.internal %}bg-amber-100 text-amber-800 font-semibold{% else %}text-gray-600 hover:bg-gray-100{% endif %}"
@@ -184,6 +191,7 @@
             <span class="font-normal text-xs {% if disp.internal %}text-amber-700{% else %}text-gray-400{% endif %}">(ignora l'oscuramento)</span>
           </label>
         </form>
+        {% endif %}
       </div>
     </div>
     {% endfor %}

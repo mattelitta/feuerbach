@@ -6,8 +6,8 @@
   <h1 class="titolo-pagina mb-4">Accesso</h1>
   {% if not configured %}
     <p class="text-sm text-gray-700">
-      L'accesso dagli altri dispositivi non è ancora configurato.
-      Imposta la password dalla pagina Admin sul computer server.
+      L'accesso dagli altri dispositivi non è ancora configurato: sul computer server, nella pagina Admin,
+      impostare la password dell'account admin o creare gli account di una gara.
     </p>
   {% else %}
     {% if error %}
@@ -15,7 +15,11 @@
     {% endif %}
     <form method="post" action="/accesso" class="space-y-3">
       <input type="hidden" name="next" value="{{ next }}">
-      <input name="password" type="password" required autofocus placeholder="Password"
+      <input name="username" required {% if not username %}autofocus{% endif %} placeholder="Nome utente"
+             value="{{ username or '' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+             aria-label="Nome utente" class="w-full border-2 rounded-lg px-4 py-3 text-lg focus:border-blue-500 outline-none">
+      <input name="password" type="password" required {% if username %}autofocus{% endif %} placeholder="Password"
+             autocomplete="current-password" aria-label="Password"
              class="w-full border-2 rounded-lg px-4 py-3 text-lg focus:border-blue-500 outline-none">
       <button type="submit"
               class="btn btn-primario btn-lg w-full">

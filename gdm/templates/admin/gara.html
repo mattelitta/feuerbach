@@ -378,6 +378,17 @@
   {% endfor %}
 </div>
 
+<!-- Accessi: account del display pubblico e delle squadre (pagina a parte) -->
+<div class="bg-white rounded-lg border px-4 py-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+  <h2 class="font-semibold">Accessi</h2>
+  <span class="text-sm text-gray-600">
+    Display pubblico con il suo account; {{ account_squadre|length }} account delle squadre
+    {%- if squadre_senza_account and comp.teams %} ({{ squadre_senza_account }} {{ 'squadra' if squadre_senza_account == 1 else 'squadre' }} senza account){% endif %}.
+    {% if comp.is_archived() %}Non funzionano: la gara è archiviata.{% endif %}
+  </span>
+  <a href="/admin/gara/{{ comp.id }}/accessi" class="btn btn-secondario btn-sm ml-auto">Gestisci gli accessi</a>
+</div>
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
   <!-- Squadre (sola lettura: si modificano in "Modifica parametri") -->
@@ -475,6 +486,7 @@
       <span class="text-gray-500">Minuto oscuramento</span><span>{{ comp.blackout_minute }} min</span>
       <span class="text-gray-500">Qualificazione</span><span>{% if comp.num_qualified %}Si qualificano le prime {{ comp.num_qualified }}{% else %}No{% endif %}</span>
       <span class="text-gray-500">Posizioni finale</span><span>{{ comp.final_reveal_count }}</span>
+      <span class="text-gray-500">Storico per le squadre</span><span>{{ 'Visibile' if comp.team_history_visible else 'Non visibile' }}</span>
       <span class="text-gray-500">Bonus 1ª consegna</span><span>{{ comp.first_delivery_bonuses|join(', ') }}</span>
       <span class="text-gray-500">Bonus full</span><span>{{ comp.full_bonuses|join(', ') }}</span>    </div>
   </div>

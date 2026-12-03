@@ -88,6 +88,24 @@ def _logo_columns(c):
     _add_column(c, "competitions", "logo_version", "VARCHAR(16)")
 
 
+def _accounts(c):
+    # Account con nome utente e password (tabella accounts, creata da create_all). La password di accesso di
+    # prima diventa quella dell'account "admin", e i dispositivi già collegati restano collegati come admin.
+    _add_column(c, "access_sessions", "account_id", "INTEGER")
+    _add_column(c, "competitions", "team_history_visible", "BOOLEAN DEFAULT 0")
+    _add_column(c, "displays", "is_public", "BOOLEAN DEFAULT 0")
+    impostazioni = dict(c.exec_driver_sql(
+        "SELECT key, value FROM settings WHERE key IN ('access_password_salt', 'access_password_hash')").fetchall())
+    if c.exec_driver_sql("SELECT 1 FROM accounts WHERE kind = 'admin'").first() is None:
+        c.exec_driver_sql(
+            "INSERT INTO accounts (username, kind, password_salt, password_hash, created_at) "
+            "VALUES ('admin', 'admin', ?, ?, CURRENT_TIMESTAMP)",
+            (impostazioni.get("access_password_salt"), impostazioni.get("access_password_hash")))
+    admin_id = c.exec_driver_sql("SELECT id FROM accounts WHERE kind = 'admin'").scalar()
+    c.exec_driver_sql("UPDATE access_sessions SET account_id = ? WHERE account_id IS NULL", (admin_id,))
+    c.exec_driver_sql("DELETE FROM settings WHERE key IN ('access_password_salt', 'access_password_hash')")
+
+
 def _rotation_columns(c):
     _add_column(c, "displays", "rotation_enabled", "BOOLEAN DEFAULT 0")
     _add_column(c, "displays", "rotation_views_json", "TEXT")
@@ -118,6 +136,7 @@ MIGRATIONS = [
     _uid_column,                                                                               # 17
     _message_columns,                                                                          # 18
     _logo_columns,                                                                             # 19
+    _accounts,                                                                                 # 20
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

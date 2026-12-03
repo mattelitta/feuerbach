@@ -4,13 +4,17 @@
 {# Nome della gara grande e centrato: con più gare in corso si vede subito su quale si sta inserendo. #}
 {# Su telefono il nome sta sopra a tutta larghezza e i due link sotto, ai lati; da 640 px in su su una riga. #}
 <div class="grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2 mb-4">
+  {% if limitato %}<span></span>{% else %}
   <a href="/inserimento/" class="justify-self-start text-sm text-gray-500 hover:underline whitespace-nowrap">← Tutte le gare</a>
+  {% endif %}
   <div class="text-center col-span-2 sm:col-span-1 order-first sm:order-none">
     <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight">{{ comp.name }}</h1>
     {% if comp.date %}<span class="text-sm text-gray-500">{{ comp.date }}</span>{% endif %}
   </div>
+  {% if storico %}
   <a href="/inserimento/{{ comp.id }}/consegne"
      class="btn btn-secondario btn-sm justify-self-end whitespace-nowrap">Storico consegne</a>
+  {% else %}<span></span>{% endif %}
 </div>
 
 {% if request.query_params.get('errore') %}
@@ -100,6 +104,7 @@
       <div>
         <label class="block text-sm font-medium mb-1">ID Squadra</label>
         <input x-ref="j_squadra" x-model="jSquadra" @input="errJolly = ''" name="team_number" type="text"
+               {% if squadra_fissa %}readonly tabindex="-1" aria-readonly="true"{% endif %}
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoJolly === 'squadra' ? 'border-red-500 bg-red-50' : ''"
                class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
@@ -134,7 +139,7 @@
           Tutte le squadre hanno scelto il jolly ✓
         </span>
       </div>
-      {% if jolly_predefinito is not none %}
+      {% if jolly_predefinito is not none and corregge %}
       <form method="post" action="/inserimento/{{ comp.id }}/jolly-mancanti" class="mt-3"
             x-show="faseJolly() === 'scaduto' && senzaJolly().length > 0 && !locked" x-cloak
             @submit.prevent="assegnaMancanti($event)">
@@ -169,6 +174,7 @@
       <div>
         <label class="block text-sm font-medium mb-1">ID Squadra</label>
         <input x-ref="s_squadra" x-model="squadra" @input="errSol = ''" name="team_number" type="text"
+               {% if squadra_fissa %}readonly tabindex="-1" aria-readonly="true"{% endif %}
                inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
                :class="campoSol === 'squadra' ? 'border-red-500 bg-red-50' : ''"
                class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
@@ -296,6 +302,8 @@ const RISPOSTE = {
 const SQUADRE_ELENCO = {{ squadre|tojson }};
 const SQUADRE = new Set(SQUADRE_ELENCO.map(t => t.n));
 const STATO_INIZIALE = {{ stato|tojson }};
+// Account di una sola squadra: il numero della squadra è già scritto e non si cambia.
+const SQUADRA_FISSA = {{ ("%02d"|format(squadra_fissa))|tojson if squadra_fissa else 'null' }};
 const AVVISO_SECONDI = 120;  // ogni tempo diventa giallo negli ultimi 2 minuti…
 const SCADUTO_SECONDI = 60;  // …e, solo jolly e domande sul testo, rosso nel primo minuto dopo la scadenza
 
@@ -325,10 +333,10 @@ function verifica(squadra, problema, risposta) {
 
 function consegna() {
   return {
-    squadra: '',
+    squadra: SQUADRA_FISSA || '',
     problema: '',
     risposta: '',
-    jSquadra: '',
+    jSquadra: SQUADRA_FISSA || '',
     jProblema: '',
     errJolly: '',
     campoJolly: '',
@@ -349,10 +357,10 @@ function consegna() {
     get puoInviare() { return this.avviata && !this.locked; },
     init() {
       if (location.hash === '#risposte') {
-        this.$refs.s_squadra.focus();
+        (SQUADRA_FISSA ? this.$refs.s_problema : this.$refs.s_squadra).focus();
         history.replaceState(null, '', location.pathname + location.search);
       } else {
-        this.$refs.j_squadra.focus();
+        (SQUADRA_FISSA ? this.$refs.j_problema : this.$refs.j_squadra).focus();
       }
       setInterval(() => { this.ora = Date.now(); }, 1000);
       setInterval(() => this.aggiorna(), 2000);

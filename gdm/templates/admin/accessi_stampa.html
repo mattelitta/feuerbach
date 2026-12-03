@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Credenziali — {{ comp.name }}{% endblock %}
+{% block content %}
+{# Una scheda per account, da stampare e ritagliare. In stampa niente barra né pulsanti. #}
+<style>
+  @media print {
+    nav, .non-stampare { display: none !important; }
+    body { background: #fff !important; }
+    main { padding: 0 !important; max-width: none !important; }
+    .scheda { break-inside: avoid; border-color: #000 !important; }
+  }
+</style>
+<div class="non-stampare flex flex-wrap items-center justify-between gap-3 mb-4">
+  <h1 class="titolo-pagina">Credenziali — {{ comp.name }}</h1>
+  <div class="flex items-center gap-4">
+    <button type="button" class="btn btn-primario btn-sm" onclick="window.print()">Stampa</button>
+    <a href="/admin/gara/{{ comp.id }}/accessi" class="text-sm text-gray-500 hover:underline">← Accessi</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+  {% set schede = ([pubblico] if pubblico else []) + account_squadre %}
+  {% for a in schede %}
+  <div class="scheda bg-white border border-dashed border-gray-400 rounded-lg p-4 text-sm">
+    <div class="text-xs text-gray-500 mb-1">{{ comp.name }}{% if comp.date %} — {{ comp.date }}{% endif %}</div>
+    <div class="font-semibold mb-2 break-words">
+      {% if a.kind == 'pubblico' %}Display pubblico{% else %}
+      {% for tid in a.team_ids if tid in squadre_per_id %}{% set t = squadre_per_id[tid] %}{{ "%02d"|format(t.number) }} {{ t.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+      {% endif %}
+    </div>
+    <div class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+      <span class="text-gray-500">Indirizzo</span><span class="font-mono break-all">{{ indirizzo }}</span>
+      <span class="text-gray-500">Nome utente</span><span class="font-mono font-semibold">{{ a.username }}</span>
+      <span class="text-gray-500">Password</span><span class="font-mono font-semibold">{{ a.password_plain }}</span>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-gray-500">Nessun account da stampare.</p>
+  {% endfor %}
+</div>
+{% endblock %}

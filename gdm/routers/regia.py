@@ -34,9 +34,12 @@ async def regia_home(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/{comp_id}", response_class=HTMLResponse)
 async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_db)):
+    from gdm import account
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
+    if not comp.is_archived():
+        account.assicura_pubblico(db, comp)  # gare create prima degli account
     displays = sorted(comp.displays, key=lambda d: d.name)
     return templates.TemplateResponse("regia/main.html", {
         "request": request,
@@ -97,6 +100,9 @@ async def regia_elimina_display(
     disp = db.get(Display, display_id)
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
+    if disp.is_public:
+        return RedirectResponse(f"/regia/{comp_id}?errore={quote('Il display pubblico non si può eliminare: lo usano l’account del display pubblico e le squadre.')}",
+                                status_code=303)
     db.delete(disp)
     db.commit()
     collegamenti.dimentica(display_id)
@@ -137,6 +143,9 @@ async def regia_set_interno(
     disp = db.get(Display, display_id)
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
+    if disp.is_public and interno:
+        return RedirectResponse(f"/regia/{comp_id}?errore={quote('Il display pubblico non può essere interno: lo vedono anche le squadre.')}",
+                                status_code=303)
     disp.internal = bool(interno)
     db.commit()
     return RedirectResponse(f"/regia/{comp_id}", status_code=303)

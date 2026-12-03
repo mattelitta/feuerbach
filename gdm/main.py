@@ -18,6 +18,7 @@ from gdm import tempo
 from gdm.database import get_db, init_db, SessionLocal
 from gdm.paths import STATIC_DIR, TEMPLATES_DIR
 from gdm.routers import admin, inserimento, regia, display
+from gdm.routers import accessi as accessi_router
 from gdm.routers import backup as backup_router
 
 log = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 formato.registra(templates)
 
 app.include_router(backup_router.router, prefix="/admin/backup")
+app.include_router(accessi_router.router, prefix="/admin")
 app.include_router(admin.router, prefix="/admin")
 app.include_router(inserimento.router, prefix="/inserimento")
 app.include_router(regia.router, prefix="/regia")
@@ -161,20 +163,22 @@ def _safe_next(nxt: str) -> str:
 @app.get("/accesso", response_class=HTMLResponse)
 async def accesso_form(request: Request, next: str = "/", db: Session = Depends(get_db)):
     return templates.TemplateResponse("accesso.html", {
-        "request": request, "next": _safe_next(next), "configured": auth.password_is_set(db),
+        "request": request, "next": _safe_next(next), "configured": auth.accesso_configurato(db),
     })
 
 
 @app.post("/accesso")
 async def accesso(
-    request: Request, password: str = Form(""), next: str = Form("/"), db: Session = Depends(get_db)
+    request: Request, username: str = Form(""), password: str = Form(""), next: str = Form("/"),
+    db: Session = Depends(get_db),
 ):
     nxt = _safe_next(next)
     ip = auth.client_ip(request)
 
     def rifiuta(errore: str, status: int):
         return templates.TemplateResponse("accesso.html", {
-            "request": request, "next": nxt, "configured": auth.password_is_set(db), "error": errore,
+            "request": request, "next": nxt, "configured": auth.accesso_configurato(db), "error": errore,
+            "username": username.strip()[:64],
         }, status_code=status)
 
     attesa = auth.limiter.wait_seconds(ip)
@@ -182,14 +186,18 @@ async def accesso(
         return rifiuta(f"Troppi tentativi errati: riprovare tra {attesa} secondi.", 429)
     if request.url.scheme != "https":  # solo il computer server arriva qui senza HTTPS, e non ne ha bisogno
         return RedirectResponse(nxt, status_code=303)
-    if not auth.check_password(db, password):
+    account = auth.autentica(db, username, password)
+    if account is None:
         auth.limiter.failure(ip)
-        auth.events.add(f"{ip}: password errata")
+        auth.events.add(f"{ip}: accesso non riuscito ({username.strip()[:40] or 'senza nome utente'})")
         await asyncio.sleep(1)
-        return rifiuta("Password errata", 401)
+        return rifiuta("Nome utente o password errati", 401)
     auth.limiter.success(ip)
-    token = auth.create_session(db, request)
-    auth.events.add(f"{ip}: accesso riuscito")
+    token = auth.create_session(db, request, account)
+    auth.events.add(f"{ip}: accesso riuscito come {account.username}")
+    # Gli account di gara vanno dritti alla loro pagina (la pagina chiesta, se è permessa, la riapre il gate).
+    if account.kind != auth.KIND_ADMIN and nxt in ("/", "/inserimento/", "/display/"):
+        nxt = auth.home_for(auth.get_session_info(db, account, token))
     response = RedirectResponse(nxt, status_code=303)
     response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.COOKIE_MAX_AGE,
                         httponly=True, secure=True, samesite="strict", path="/")

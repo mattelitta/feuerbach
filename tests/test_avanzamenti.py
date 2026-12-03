@@ -42,7 +42,7 @@ check("con un filtro attivo gli avanzamenti non compaiono",
 if REMOTE:
     r = opener()
     req("/admin/password-accesso", {"password": "segreta-123"})
-    req("/accesso", {"password": "segreta-123", "next": "/"}, op=r, base=REMOTE)
+    req("/accesso", {"username": "admin", "password": "segreta-123", "next": "/"}, op=r, base=REMOTE)
     st, _, b = req("/inserimento/1/consegne", op=r, base=REMOTE)
     check("da un dispositivo in rete: riga visibile ma 'solo Admin'",
           "Tempo di gara avanzato di" in b and SOLO_ADMIN in b and "Modifica in Admin" not in b)

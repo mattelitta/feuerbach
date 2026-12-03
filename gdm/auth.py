@@ -1,14 +1,20 @@
 """Accesso degli altri dispositivi della rete.
 
-- Il computer server (127.0.0.1) non ha bisogno di accesso: è l'unico che apre Admin e Regia.
-- Gli altri dispositivi entrano con la password globale. Ogni accesso riuscito crea una sessione
-  propria (token casuale nel cookie, impronta nel database), che l'Admin vede e può revocare.
-- Permessi: ogni sessione ha un ruolo; il ruolo dice quali aree può aprire (vedi ROLES).
-  Oggi c'è solo 'completo' (Inserimento e Display), ma i controlli passano già tutti da
-  `session_allows`, così gli accessi parziali futuri si aggiungono qui.
+- Il computer server (127.0.0.1) non ha bisogno di accesso: è l'unico che apre Admin e Regia, e può tutto.
+- Gli altri dispositivi entrano con nome utente e password di un account (models.Account):
+  - admin: uno per tutto il programma, come la vecchia password unica: inserimento e display di tutte le
+    gare, in ogni momento, con le correzioni;
+  - pubblico: uno per gara, apre solo il display pubblico della gara;
+  - squadre: account di una gara per alcune squadre: display pubblico e inserimento di risposte e jolly solo
+    per quelle squadre e solo nei tempi della gara; storico solo se la gara lo permette; nessuna correzione.
+  Gli account di gara valgono finché la gara non è archiviata.
+- Ogni accesso riuscito crea una sessione propria (token casuale nel cookie, impronta nel database) legata
+  all'account, che l'Admin vede e può revocare.
+- Cosa può fare chi fa una richiesta lo dice `accesso(request)`: i percorsi di inserimento e display lo
+  controllano su ogni richiesta (gara, squadre, display, tempi), non solo nascondendo i pulsanti.
 - Tentativi di accesso limitati per indirizzo e in totale (vedi LoginLimiter).
-- Dopo 24 ore senza attività dei dispositivi la password viene cancellata e tutti i dispositivi scollegati
-  (vedi pulizia_inattivita): una password rimasta da una gara precedente non apre più nulla.
+- Dopo 24 ore senza attività dei dispositivi la password dell'account admin viene cancellata e tutti i
+  dispositivi scollegati (vedi pulizia_inattivita).
 """
 import hashlib
 import hmac
@@ -20,11 +26,11 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from sqlalchemy import func
 
 from gdm.database import SessionLocal
-from gdm.models import AccessSession, Setting
+from gdm.models import AccessSession, Account, Competition, Display, Setting
 
 # Prefisso __Host-: il browser lo accetta solo da HTTPS, senza dominio e con Path=/, quindi
 # nessuno può impostarlo dalla porta HTTP o da un altro indirizzo.
@@ -44,13 +50,19 @@ DEVICE_COOKIE_MAX_AGE = 400 * 24 * 3600  # massimo consentito dai browser
 # Aree dell'applicazione aperte agli altri dispositivi e permesso richiesto da ciascuna.
 PERM_INSERIMENTO = "inserimento"
 PERM_DISPLAY = "display"
-ROLES = {
-    "completo": {PERM_INSERIMENTO, PERM_DISPLAY},
-    # In futuro, per esempio:
-    # "display": {PERM_DISPLAY},          con scope {"displays": [id, ...]} per accessi parziali
-    # "inserimento": {PERM_INSERIMENTO},  con funzioni limitate
+KIND_ADMIN, KIND_PUBBLICO, KIND_SQUADRE = "admin", "pubblico", "squadre"
+ADMIN_USERNAME = "admin"
+# Aree che ogni tipo di account può aprire (i limiti di gara, squadre e display li controlla `Accesso`).
+AREE = {
+    KIND_ADMIN: {PERM_INSERIMENTO, PERM_DISPLAY},
+    KIND_PUBBLICO: {PERM_DISPLAY},
+    KIND_SQUADRE: {PERM_INSERIMENTO, PERM_DISPLAY},
 }
-ROLE_LABELS = {"completo": "Completo (inserimento e display)"}
+KIND_LABELS = {
+    KIND_ADMIN: "Completo (inserimento e display di tutte le gare)",
+    KIND_PUBBLICO: "Display pubblico (solo visione)",
+    KIND_SQUADRE: "Squadre (inserimento per le sue squadre e display pubblico)",
+}
 
 
 def new_device_id() -> str:
@@ -85,7 +97,7 @@ def is_local(request: Request) -> bool:
     return client_ip(request) in LOOPBACK
 
 
-# --- Password globale ---
+# --- Account e password ---
 
 def _get(db, key: str) -> str | None:
     s = db.get(Setting, key)
@@ -104,35 +116,66 @@ def _hash(password: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
+def account_admin(db) -> Account:
+    """L'account admin (creato se manca: database nuovo)."""
+    a = db.query(Account).filter(Account.kind == KIND_ADMIN).first()
+    if a is None:
+        a = Account(username=ADMIN_USERNAME, kind=KIND_ADMIN)
+        db.add(a)
+        db.commit()
+    return a
+
+
 def password_is_set(db) -> bool:
-    return _get(db, "access_password_hash") is not None
+    """L'account admin ha una password."""
+    return account_admin(db).password_hash is not None
+
+
+def accesso_configurato(db) -> bool:
+    """Qualcuno può fare l'accesso: password di admin, o account di gare non archiviate."""
+    if password_is_set(db):
+        return True
+    return any(account_attivo(db, a) for a in db.query(Account).filter(Account.kind != KIND_ADMIN))
 
 
 def set_password(db, password: str):
-    """Nuova password: tutte le sessioni esistenti vengono chiuse."""
-    gia_impostata = password_is_set(db)
-    salt = secrets.token_hex(16)
-    _set(db, "access_password_salt", salt)
-    _set(db, "access_password_hash", _hash(password, salt))
+    """Nuova password dell'account admin: i dispositivi collegati come admin vengono scollegati."""
+    admin = account_admin(db)
+    gia_impostata = admin.password_hash is not None
+    admin.password_salt = secrets.token_hex(16)
+    admin.password_hash = _hash(password, admin.password_salt)
     _set(db, K_ATTIVITA, datetime.utcnow().isoformat())
     pulizia = db.get(Setting, K_PULIZIA)
     if pulizia is not None:
         db.delete(pulizia)
-    scollegati = db.query(AccessSession).delete()
+    scollegati = revoke_account(db, admin.id)
     db.commit()
-    _sessions.clear()
     if not gia_impostata:
-        events.add("Password di accesso impostata")
+        events.add("Password dell'account admin impostata")
     else:
-        events.add("Password cambiata" + (f": {scollegati} dispositivi scollegati" if scollegati else ""))
+        events.add("Password dell'account admin cambiata"
+                   + (f": {scollegati} dispositivi scollegati" if scollegati else ""))
 
 
-def check_password(db, password: str) -> bool:
-    salt = _get(db, "access_password_salt")
-    stored = _get(db, "access_password_hash")
-    if not salt or not stored:
-        return False
-    return hmac.compare_digest(_hash(password, salt), stored)
+def account_attivo(db, account: Account) -> bool:
+    """Un account di gara vale finché la sua gara esiste e non è archiviata; admin solo con la password."""
+    if account.kind == KIND_ADMIN:
+        return account.password_hash is not None
+    comp = db.get(Competition, account.competition_id) if account.competition_id else None
+    return comp is not None and not comp.is_archived() and bool(account.password_plain)
+
+
+def autentica(db, username: str, password: str) -> Account | None:
+    """L'account con questo nome utente e questa password, se può entrare adesso."""
+    a = db.query(Account).filter(Account.username == username.strip().lower()).first()
+    if a is None:
+        _hash(password, "00" * 16)  # stesso tempo di risposta di un nome esistente
+        return None
+    if a.kind == KIND_ADMIN:
+        ok = a.password_hash is not None and hmac.compare_digest(_hash(password, a.password_salt), a.password_hash)
+    else:
+        ok = bool(a.password_plain) and hmac.compare_digest(password.encode(), a.password_plain.encode())
+    return a if ok and account_attivo(db, a) else None
 
 
 # --- Sessioni dei dispositivi ---
@@ -140,8 +183,12 @@ def check_password(db, password: str) -> bool:
 @dataclass
 class SessionInfo:
     id: int
-    role: str
-    scope: dict | None
+    account_id: int
+    username: str
+    kind: str
+    competition_id: int | None
+    team_ids: frozenset[int]
+    public_display_id: int | None
     last_seen: datetime
 
 
@@ -152,11 +199,11 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_session(db, request: Request, role: str = "completo", scope: dict | None = None) -> str:
+def create_session(db, request: Request, account: Account) -> str:
     """Nuova sessione per il dispositivo che ha fatto l'accesso. Ritorna il token per il cookie."""
     token = secrets.token_urlsafe(32)
     s = AccessSession(
-        token_hash=_token_hash(token), role=role, scope=json.dumps(scope) if scope else None,
+        token_hash=_token_hash(token), role=account.kind, account_id=account.id,
         ip=client_ip(request), user_agent=request.headers.get("user-agent", "")[:300],
         device_id=getattr(request.state, "device_id", None),
     )
@@ -167,7 +214,9 @@ def create_session(db, request: Request, role: str = "completo", scope: dict | N
 
 
 def get_session(request: Request) -> SessionInfo | None:
-    """Sessione valida del dispositivo, o None (cookie assente, revocato o scaduto)."""
+    """Sessione valida del dispositivo, o None (cookie assente, revocato, scaduto, account non più valido).
+    Riletta dal database al più ogni 30 secondi: un account eliminato o una gara archiviata valgono subito
+    per le revoche (che svuotano la cache), entro 30 secondi per l'archiviazione automatica."""
     token = request.cookies.get(COOKIE_NAME, "")
     if not token or len(token) > 100:
         return None
@@ -181,14 +230,38 @@ def get_session(request: Request) -> SessionInfo | None:
             if s is None or now - s.last_seen > SESSION_MAX_IDLE:
                 _sessions.pop(h, None)
                 return None
+            account = db.get(Account, s.account_id) if s.account_id else None
+            if account is None or not account_attivo(db, account):
+                _sessions.pop(h, None)
+                db.delete(s)
+                db.commit()
+                return None
             s.last_seen = now
             s.ip = client_ip(request)
+            pubblico = None
+            if account.competition_id:
+                d = db.query(Display).filter(Display.competition_id == account.competition_id,
+                                             Display.is_public.is_(True)).first()
+                pubblico = d.id if d else None
+            info = SessionInfo(s.id, account.id, account.username, account.kind, account.competition_id,
+                               frozenset(account.team_ids), pubblico, now)
             db.commit()
-            info = SessionInfo(s.id, s.role, json.loads(s.scope) if s.scope else None, now)
             _sessions[h] = info
         finally:
             db.close()
     return info
+
+
+def get_session_info(db, account: Account, token: str) -> SessionInfo:
+    """Informazioni della sessione appena creata (per scegliere la pagina iniziale dopo l'accesso)."""
+    pubblico = None
+    if account.competition_id:
+        d = db.query(Display).filter(Display.competition_id == account.competition_id,
+                                     Display.is_public.is_(True)).first()
+        pubblico = d.id if d else None
+    s = db.query(AccessSession).filter(AccessSession.token_hash == _token_hash(token)).first()
+    return SessionInfo(s.id if s else 0, account.id, account.username, account.kind, account.competition_id,
+                       frozenset(account.team_ids), pubblico, datetime.utcnow())
 
 
 def revoke_session(db, session_id: int):
@@ -197,6 +270,109 @@ def revoke_session(db, session_id: int):
         _sessions.pop(s.token_hash, None)
         db.delete(s)
         db.commit()
+
+
+def revoke_account(db, account_id: int) -> int:
+    """Scollega tutti i dispositivi di un account (senza commit). Ritorna quanti erano."""
+    n = db.query(AccessSession).filter(AccessSession.account_id == account_id).delete()
+    _sessions.clear()
+    return n
+
+
+def svuota_cache():
+    """Le sessioni si rileggono dal database alla prossima richiesta (es. squadre di un account cambiate)."""
+    _sessions.clear()
+
+
+def revoke_all(db):
+    db.query(AccessSession).delete()
+    db.commit()
+    _sessions.clear()
+
+
+def logout(request: Request):
+    token = request.cookies.get(COOKIE_NAME, "")
+    if not token:
+        return
+    db = SessionLocal()
+    try:
+        s = db.query(AccessSession).filter(AccessSession.token_hash == _token_hash(token)).first()
+        if s is not None:
+            revoke_session(db, s.id)
+    finally:
+        db.close()
+
+
+def permission_for_path(path: str) -> str | None:
+    """Permesso necessario per un percorso aperto agli altri dispositivi; None se il percorso
+    non è aperto a nessuno di loro (Admin, Regia...)."""
+    if path == "/inserimento" or path.startswith("/inserimento/"):
+        return PERM_INSERIMENTO
+    if path == "/display" or path.startswith("/display/"):
+        return PERM_DISPLAY
+    return None
+
+
+def session_allows(session: SessionInfo, permission: str, path: str = "") -> bool:
+    """Primo controllo, sull'area (inserimento, display). Gara, squadre e display li controllano i percorsi
+    con `accesso(request)`."""
+    return permission in AREE.get(session.kind, set())
+
+
+def home_for(session: SessionInfo) -> str:
+    """Pagina iniziale di un dispositivo secondo il suo account."""
+    if session.kind == KIND_PUBBLICO:
+        if session.competition_id and session.public_display_id:
+            return f"/display/{session.competition_id}/schermo/{session.public_display_id}"
+        return "/display/"
+    if session.kind == KIND_SQUADRE and session.competition_id:
+        return f"/inserimento/{session.competition_id}"
+    return "/inserimento/"
+
+
+@dataclass(frozen=True)
+class Accesso:
+    """Cosa può fare chi fa la richiesta: il computer server e l'account admin tutto e sempre; gli account
+    di gara solo la loro gara, le loro squadre e il display pubblico."""
+    completo: bool
+    kind: str = ""
+    competition_id: int | None = None
+    team_ids: frozenset[int] = frozenset()
+    public_display_id: int | None = None
+
+    def gara(self, comp_id: int):
+        """403 se la gara non è quella dell'account."""
+        if not self.completo and comp_id != self.competition_id:
+            raise HTTPException(status_code=403, detail="Questo account non è abilitato per questa gara")
+
+    def inserimento(self, comp_id: int):
+        """403 se l'account non può inserire in questa gara."""
+        self.gara(comp_id)
+        if not self.completo and self.kind != KIND_SQUADRE:
+            raise HTTPException(status_code=403, detail="Questo account non può inserire")
+
+    def squadra(self, team_id: int) -> bool:
+        return self.completo or team_id in self.team_ids
+
+    def display(self, disp: Display) -> bool:
+        return self.completo or (disp.competition_id == self.competition_id and bool(disp.is_public))
+
+    @property
+    def corregge(self) -> bool:
+        """Correggere ed eliminare consegne, assegnare i jolly mancanti: solo server e admin."""
+        return self.completo
+
+
+def accesso(request: Request) -> Accesso:
+    if getattr(request.state, "is_local", False):
+        return Accesso(completo=True, kind="server")
+    s = getattr(request.state, "session", None)
+    if s is None:
+        raise HTTPException(status_code=403)
+    if s.kind == KIND_ADMIN:
+        return Accesso(completo=True, kind=KIND_ADMIN)
+    return Accesso(completo=False, kind=s.kind, competition_id=s.competition_id, team_ids=s.team_ids,
+                   public_display_id=s.public_display_id)
 
 
 # --- Pulizia dopo 24 ore senza attività ---
@@ -250,57 +426,14 @@ def pulizia_inattivita(db, adesso: datetime | None = None) -> bool:
     if adesso - u < INATTIVITA_MAX:
         return False
     scollegati = db.query(AccessSession).delete()
-    for chiave in ("access_password_hash", "access_password_salt"):
-        s = db.get(Setting, chiave)
-        if s is not None:
-            db.delete(s)
+    admin = account_admin(db)
+    admin.password_salt = admin.password_hash = None
     _set(db, K_PULIZIA, adesso.isoformat())
     db.commit()
     _sessions.clear()
-    events.add("Nessuna attività dei dispositivi per 24 ore: password cancellata"
+    events.add("Nessuna attività dei dispositivi per 24 ore: password dell'account admin cancellata"
                + (f" e {scollegati} dispositivi scollegati" if scollegati else ""))
     return True
-
-
-def revoke_all(db):
-    db.query(AccessSession).delete()
-    db.commit()
-    _sessions.clear()
-
-
-def logout(request: Request):
-    token = request.cookies.get(COOKIE_NAME, "")
-    if not token:
-        return
-    db = SessionLocal()
-    try:
-        s = db.query(AccessSession).filter(AccessSession.token_hash == _token_hash(token)).first()
-        if s is not None:
-            revoke_session(db, s.id)
-    finally:
-        db.close()
-
-
-def permission_for_path(path: str) -> str | None:
-    """Permesso necessario per un percorso aperto agli altri dispositivi; None se il percorso
-    non è aperto a nessuno di loro (Admin, Regia...)."""
-    if path == "/inserimento" or path.startswith("/inserimento/"):
-        return PERM_INSERIMENTO
-    if path == "/display" or path.startswith("/display/"):
-        return PERM_DISPLAY
-    return None
-
-
-def session_allows(session: SessionInfo, permission: str, path: str = "") -> bool:
-    """Il punto unico in cui si decide cosa può fare un dispositivo. `path` (e `session.scope`)
-    serviranno agli accessi parziali, es. solo alcuni display."""
-    return permission in ROLES.get(session.role, set())
-
-
-def home_for(session: SessionInfo) -> str:
-    """Pagina iniziale di un dispositivo secondo il suo ruolo."""
-    perms = ROLES.get(session.role, set())
-    return "/inserimento/" if PERM_INSERIMENTO in perms else "/display/"
 
 
 # --- Limite ai tentativi di accesso ---

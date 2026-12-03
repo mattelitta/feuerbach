@@ -37,11 +37,11 @@ st, _, _ = req("/admin/password-accesso", {"password": "segreta-123"}, op=local)
 check("il computer server imposta la password", st == 303)
 
 t0 = time.time()
-st, _, b = r("/accesso", {"password": "sbagliata", "next": "/inserimento/"})
-check("password errata -> 401 con ritardo", st == 401 and "Password errata" in b and time.time() - t0 >= 1)
-st, h, _ = r("/accesso", {"password": "segreta-123", "next": "//evil.com"})
+st, _, b = r("/accesso", {"username": "admin", "password": "sbagliata", "next": "/inserimento/"})
+check("password errata -> 401 con ritardo", st == 401 and "Nome utente o password errati" in b and time.time() - t0 >= 1)
+st, h, _ = r("/accesso", {"username": "admin", "password": "segreta-123", "next": "//evil.com"})
 check("'next' verso un altro sito neutralizzato", st == 303 and h["location"] == "/")
-st, h, _ = r("/accesso", {"password": "segreta-123", "next": "/inserimento/"})
+st, h, _ = r("/accesso", {"username": "admin", "password": "segreta-123", "next": "/inserimento/"})
 check("password corretta -> redirect a next", st == 303 and h["location"] == "/inserimento/")
 
 st, h, _ = r("/")
@@ -59,7 +59,7 @@ import json  # noqa: E402
 from _util import REMOTE_IP as IP_REMOTO  # noqa: E402
 schermo = json.loads(b).get("schermo", {}) if st == 200 else {}
 check("remoto: la vista di prova mostra il suo indirizzo e l'accesso con cui è collegato (completo)",
-      schermo.get("ip") == IP_REMOTO and schermo.get("ruolo") == "completo" and schermo.get("accesso") == "Completo" and schermo.get("accesso_dettaglio") == "inserimento e display",
+      schermo.get("ip") == IP_REMOTO and schermo.get("ruolo") == "admin" and schermo.get("accesso") == "Completo" and schermo.get("utente") == "admin",
       str(schermo))
 
 # --- regia: tutti i dispositivi collegati allo stesso display, e aggiornamento quando uno si collega ---
@@ -88,7 +88,7 @@ check("remoto non può cambiare vista dalla regia", st == 303 and h["location"] 
 req("/admin/password-accesso", {"password": "nuova-password"}, op=local)
 st, _, _ = r("/inserimento/")
 check("cambiare password disconnette i dispositivi", st == 303)
-r("/accesso", {"password": "nuova-password", "next": "/"})
+r("/accesso", {"username": "admin", "password": "nuova-password", "next": "/"})
 st, h, _ = r("/esci")
 check("esci -> pagina di accesso", st == 303 and h["location"] == "/accesso")
 st, _, _ = r("/inserimento/")
