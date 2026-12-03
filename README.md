@@ -138,6 +138,8 @@ Regia restano sul computer server. Gli account:
   risposte fino alla fine e i jolly fino alla loro scadenza. Non correggono nulla; lo storico delle
   consegne delle loro squadre lo vedono solo se è permesso nei parametri della gara.
   Non sanno se una risposta è giusta: né la conferma dell'invio né lo storico lo dicono.
+  Il jolly lo scelgono una volta sola e non su un problema a cui hanno già risposto; in caso di errore
+  lo corregge lo staff (dal computer server o con l'account admin).
   Il jolly vale per tutto il problema, anche per le risposte già consegnate: per questo una squadra
   non può sceglierlo su un problema a cui ha già risposto, né spostarlo da un problema così (dal
   display vedrebbe se i suoi punti sono saliti). Se serve una correzione la fa lo staff.

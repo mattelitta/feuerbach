@@ -526,12 +526,11 @@ def jolly_ora():
 
 
 check("squadra: jolly su un problema già consegnato (01) rifiutato", "già consegnato" in jolly_sq("01") and jolly_ora() is None)
-check("squadra: jolly su un problema non consegnato (02), poi spostato su un altro non consegnato (03)",
-      "errore" not in jolly_sq("02") and "errore" not in jolly_sq("03") and jolly_ora() == 3)
-r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "03", "answer": "1"})
-check("squadra: dopo una consegna sul problema del jolly, il jolly non si sposta più",
-      "non si può più spostare" in jolly_sq("04") and jolly_ora() == 3)
-check("squadra: ripetere la stessa scelta non è un errore", "errore" not in jolly_sq("03") and jolly_ora() == 3)
+check("squadra: jolly su un problema non consegnato (02); poi non si cambia più (si sceglie una volta sola)",
+      "errore" not in jolly_sq("02") and "una volta sola" in jolly_sq("03") and jolly_ora() == 2)
+r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "02", "answer": "1"})
+check("squadra: neanche dopo una consegna il jolly si sposta", "una volta sola" in jolly_sq("04") and jolly_ora() == 2)
+check("squadra: ripetere la stessa scelta non è un errore", "errore" not in jolly_sq("02") and jolly_ora() == 2)
 req("/inserimento/1/jolly", {"team_number": "01", "problem_number": "01"})
 check("lo staff dal computer server (o l'admin) resta libero di correggere il jolly", jolly_ora() == 1)
 
