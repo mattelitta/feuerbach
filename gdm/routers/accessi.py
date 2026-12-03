@@ -45,7 +45,7 @@ def _torna(comp_id: int, esito: str | None = None, errore: str | None = None) ->
 
 def _squadre_scelte(comp: Competition, squadre: list[str]) -> list[int]:
     validi = {t.id for t in comp.teams}
-    return sorted({int(s) for s in squadre if s.isdigit() and int(s) in validi})
+    return sorted({int(s) for s in squadre if formato.solo_cifre(s) and int(s) in validi})
 
 
 def _indirizzo(request: Request) -> str:

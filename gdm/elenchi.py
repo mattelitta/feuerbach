@@ -12,6 +12,8 @@ non possono dare risultati diversi.
 import re
 from dataclasses import asdict, dataclass
 
+from gdm.formato import solo_cifre
+
 MAX_RIGHE = 500
 NOME_MAX = 200
 SI = {"ospite", "ospiti", "si", "sì", "s", "x", "1", "yes", "y", "true", "vero"}
@@ -67,7 +69,7 @@ def _righe_testo(testo: str) -> list[tuple[int, list[str]]]:
 
 def _numero(cella: str) -> int | None:
     cella = cella.strip().rstrip(".")
-    return int(cella) if cella.isdigit() else None
+    return int(cella) if solo_cifre(cella) else None
 
 
 def _numera(righe: list[Riga], usati: set[int]):
@@ -131,7 +133,7 @@ def analizza_problemi(testo: str, esistenti: dict[int, tuple[str, str]]) -> list
             m = re.fullmatch(r"\s*(?:(\d+)[\s.)\-:]+)?(.+?)\s+(\S+)\s*", celle[0])
             celle = [x for x in (m.group(1), m.group(2), m.group(3)) if x is not None] if m else celle
         # numero solo con tre colonne, o con due se la seconda non è una risposta ("7; Nome": manca la risposta)
-        numero = _numero(celle[0]) if len(celle) >= 3 or (len(celle) == 2 and not celle[1].strip().isdigit()) else None
+        numero = _numero(celle[0]) if len(celle) >= 3 or (len(celle) == 2 and not solo_cifre(celle[1].strip())) else None
         resto = celle[1:] if numero is not None or (celle[0] == "" and len(celle) >= 3) else celle
         nome = resto[0] if resto else ""
         risposta = resto[1].strip() if len(resto) > 1 else ""
@@ -142,7 +144,7 @@ def analizza_problemi(testo: str, esistenti: dict[int, tuple[str, str]]) -> list
             r.azione, r.errore = "errore", f"nome troppo lungo (al massimo {NOME_MAX} caratteri)"
         elif not risposta:
             r.azione, r.errore = "errore", "manca la risposta"
-        elif not risposta.isdigit() or int(risposta) > 9999:
+        elif not solo_cifre(risposta, 4):
             r.azione, r.errore = "errore", f"risposta non valida («{risposta}»): un intero da 0 a 9999"
         elif numero == 0:
             r.azione, r.errore = "errore", "il numero deve essere almeno 1"

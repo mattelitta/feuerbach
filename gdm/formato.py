@@ -16,6 +16,13 @@ def _versione() -> str:
 VERSIONE = _versione()
 
 
+def solo_cifre(testo: str, massimo: int = 9) -> bool:
+    """Un numero scritto con le sole cifre 0-9 (al massimo `massimo`). str.isdigit() da solo accetta anche "²" o
+    "４": int() rifiuta il primo (errore 500) e il secondo non è ciò che l'utente intende; e un numero di migliaia
+    di cifre fa fallire int()."""
+    return 0 < len(testo) <= massimo and testo.isascii() and testo.isdigit()
+
+
 def mmss(seconds: float) -> str:
     s = int(max(0, seconds))
     return f"{s // 60:02d}:{s % 60:02d}"

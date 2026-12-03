@@ -138,6 +138,54 @@ check("una foto JPEG grande (7000×5000, 35 milioni di pixel) è ancora accettat
       "logo_esito" in esito and db("SELECT logo_type FROM competitions WHERE id=1") == [("image/png",)], esito)
 req("/admin/gara/1/logo/elimina", {})
 
+# Importazione di un file grande (anche di 150 MB, sotto il limite di 500): il server continua a rispondere
+import threading  # noqa: E402
+
+grande_db = B.GARE / "grande.db"
+grande_db.write_bytes(esportato)
+c = sqlite3.connect(grande_db)
+c.execute("CREATE TABLE riempitivo (x BLOB)")
+c.execute("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 150) "
+          "INSERT INTO riempitivo SELECT zeroblob(1000000) FROM n")
+c.commit()
+c.close()
+attese, fine = [], threading.Event()
+
+
+def sonda():
+    while not fine.is_set():
+        t = time.time()
+        req("/accesso")
+        attese.append(time.time() - t)
+        time.sleep(0.02)
+
+
+th = threading.Thread(target=sonda)
+th.start()
+t0 = time.time()
+confine = uuid.uuid4().hex
+corpo = (f'--{confine}\r\nContent-Disposition: form-data; name="file"; filename="grande.db"\r\n'
+         "Content-Type: application/octet-stream\r\n\r\n").encode() + grande_db.read_bytes() + f"\r\n--{confine}--\r\n".encode()
+rq = urllib.request.Request(BASE + "/admin/backup/importa", data=corpo, method="POST",
+                            headers={"Content-Type": f"multipart/form-data; boundary={confine}"})
+try:
+    opener().open(rq, timeout=120)
+    dove = ""
+except urllib.error.HTTPError as e:
+    dove = e.headers.get("location", "")
+loc = dove
+if "/importa/" in loc:
+    st, _, pagina = req(loc)  # analisi del file
+    req(loc, {"gara-1": "entrambe"})  # importazione
+durata = time.time() - t0
+fine.set()
+th.join()
+del corpo
+check("importazione di un file da 150 MB: il server risponde intanto alle altre pagine (al più mezzo secondo)",
+      "/importa/" in loc and attese and max(attese) < 0.5,
+      f"importazione {durata:.1f} s, attesa massima {max(attese or [0]):.2f} s su {len(attese)} richieste")
+grande_db.unlink()
+
 # ============================================================================================
 # 2. Fogli CSV: formule nascoste
 # ============================================================================================
@@ -239,6 +287,52 @@ da_rete = {p: chiama_da("10.0.0.99", m, p) for m, p in percorsi}
 check("router di Admin, Regia, Accessi e Backup: 403 a un dispositivo in rete anche senza il middleware",
       all(s == 403 for s in da_rete.values()), str(da_rete))
 check("...e il computer server li apre", chiama_da("127.0.0.1", "GET", "/regia/1") == 200)
+
+# Cifre "strane" ("²" è una cifra per str.isdigit(), ma int() la rifiuta) nei moduli dell'Admin: mai un errore 500
+gare_prima = db("SELECT COUNT(*) FROM competitions")[0][0]
+strane = {
+    "elenco problemi (numero e risposta)": req("/admin/gara/1/problemi/anteprima", {"testo": "²;Algebra;1\n5;Geo;²"})[0],
+    "elenco squadre (numero)": req("/admin/gara/1/squadre/anteprima", {"testo": "²;Squadra;Città"})[0],
+    "qualificate": req("/admin/crea", {"name": "X", "threshold_minute": "60", "blackout_minute": "80",
+                                       "qualificazione": "1", "num_qualified": "²"})[0],
+    "minuti per le domande": req("/admin/crea", {"name": "X", "threshold_minute": "60", "blackout_minute": "80",
+                                                 "questions_minutes": "²"})[0],
+    "squadre di un account": req("/admin/gara/1/accessi/nuovo", {"username": "", "squadre": ["²"]})[0],
+    "consegna aggiunta (minuti)": req("/inserimento/1/consegne/aggiungi", {"team_id": "1", "problem_id": "1",
+                                                                          "answer": "1", "minutes": "²", "seconds": "0"})[0],
+}
+try:
+    st_regia = urllib.request.urlopen(urllib.request.Request(BASE + "/regia/1", headers={"Cookie": "gdm_regia_1=1.²"})).status
+except urllib.error.HTTPError as e:
+    st_regia = e.code
+strane["Regia con il cookie dei display chiusi"] = st_regia
+check("cifre come «²» nei moduli dell'Admin, negli elenchi e nei cookie: avviso o pagina, mai un errore del server",
+      all(s != 500 for s in strane.values()) and db("SELECT COUNT(*) FROM competitions")[0][0] == gare_prima, str(strane))
+
+# Log del programma (finestra di avvio): con rotazione, non cresce senza limiti; anche stdout/stderr ci finiscono
+import logging  # noqa: E402
+import launcher  # noqa: E402  (configura il log in dati/gare-di-mate.log della copia di prova)
+
+gestore = next(h for h in logging.getLogger().handlers if isinstance(h, launcher.RotatingFileHandler))
+check("log con rotazione: al massimo 10 MB per file e 5 copie",
+      gestore.maxBytes == 10 * 1024 * 1024 and gestore.backupCount == 5
+      and gestore.baseFilename.endswith("gare-di-mate.log"))
+gestore.maxBytes = 4000  # per la prova: ruota dopo 4 KB
+uscita = launcher._VersoIlLog(logging.ERROR)
+for i in range(200):
+    logging.getLogger("uvicorn.access").info('10.0.0.5:1234 - "GET /display/api/1/schermo/1/stato HTTP/1.1" 200')
+uscita.write("Traceback finto\nriga due\nsenza a capo")
+gestore.flush()
+log_dir = launcher.LOG_PATH.parent
+dimensioni = sorted(p.stat().st_size for p in log_dir.glob("gare-di-mate.log*"))
+testo = "".join(p.read_text(encoding="utf-8") for p in log_dir.glob("gare-di-mate.log*"))
+check("200 righe di accessi con un limite di 4 KB: il file ruota, nessun file oltre il limite, al più 6 file",
+      launcher.LOG_PATH.with_name("gare-di-mate.log.1").exists() and max(dimensioni) <= 4200 and len(dimensioni) <= 6,
+      str(dimensioni))
+check("stdout/stderr dell'eseguibile senza console finiscono nel log riga per riga",
+      "ERROR output: Traceback finto" in testo and "ERROR output: riga due" in testo and "senza a capo" not in testo)
+logging.getLogger().removeHandler(gestore)
+gestore.close()
 
 # ============================================================================================
 # 4. Accesso: nessun indizio dal tempo di risposta

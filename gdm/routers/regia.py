@@ -58,7 +58,7 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
         "messaggio_max": (MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX),
         # display chiusi (solo la riga del nome): scelti in questo browser, in un cookie così la pagina,
         # che si ricarica da sola, li disegna già chiusi
-        "chiusi": {int(x) for x in request.cookies.get(f"gdm_regia_{comp_id}", "").split(".") if x.isdigit()},
+        "chiusi": {int(x) for x in request.cookies.get(f"gdm_regia_{comp_id}", "").split(".") if formato.solo_cifre(x)},
         # dispositivi che mostrano ogni display adesso (anche più di uno sullo stesso display)
         "collegati": {d.id: collegamenti.collegati(d.id) for d in displays},
         "local_ip": auth.get_local_ip(),

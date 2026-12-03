@@ -300,12 +300,12 @@ gare-di-mate/
 │   ├── engine.py        # Motore di calcolo punteggi (nessun punteggio salvato)
 │   ├── tempo.py         # Tempo di gara: fine allo scadere, ripresa dopo un crash, avanzamenti
 │   ├── cache.py         # Cache in memoria con invalidazione esplicita
-│   ├── formato.py       # Tempi, date e stati in italiano per le pagine
+│   ├── formato.py       # Tempi, date e stati in italiano per le pagine; numeri scritti con le sole cifre 0-9
 │   ├── esporta_pdf.py   # PDF dei risultati
 │   ├── routers/         # admin, inserimento, regia, display
 │   ├── templates/       # pagine (base.html, admin/, inserimento/, regia/, display/)
 │   └── static/          # Stile compilato (Tailwind), Alpine.js e carattere Inter in locale (funzionamento offline), stile, modalità scura, favicon
-├── launcher.py          # Finestra di avvio (eseguibile Windows)
+├── launcher.py          # Finestra di avvio (eseguibile Windows); log in gare-di-mate.log con rotazione (10 MB × 5)
 ├── tests/               # Test automatici (run.py: suite rapida e completa) e i loro script:
 │                        #   setup_test.py (gara di prova), test_data.py, test_live.py, test_layout.py
 ├── packaging/           # Configurazione PyInstaller e Inno Setup, icona; stile/ per compilare lo stile delle pagine

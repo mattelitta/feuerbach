@@ -196,7 +196,7 @@ def _qualificate(qualificazione: str, num_qualified: str) -> int:
     if not qualificazione:
         return 0
     valore = num_qualified.strip()
-    if not valore.isdigit() or int(valore) < 1:
+    if not formato.solo_cifre(valore) or int(valore) < 1:
         raise HTTPException(status_code=400, detail="Gara a qualificazione: indicare quante squadre si qualificano (almeno 1)")
     return int(valore)
 
@@ -206,7 +206,7 @@ def _minuti_domande(valore: str, durata: int) -> int | None:
     valore = valore.strip()
     if not valore:
         return None
-    if not valore.isdigit() or not 1 <= int(valore) <= durata:
+    if not formato.solo_cifre(valore) or not 1 <= int(valore) <= durata:
         raise HTTPException(status_code=400,
                             detail=f"Tempo per le domande sul testo: da 1 a {durata} minuti, oppure vuoto se non previsto")
     return int(valore)

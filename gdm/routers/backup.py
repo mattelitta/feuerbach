@@ -1,5 +1,9 @@
 """Pagina Backup dell'Admin: elenco dei backup, esportazione, importazione (con i conflitti) e ripristino.
-Solo sul computer server, come il resto dell'Admin. La logica sta in gdm/backup.py."""
+Solo sul computer server, come il resto dell'Admin. La logica sta in gdm/backup.py.
+
+Le operazioni sui file (esportare, controllare, analizzare e importare un file anche di centinaia di MB) girano in
+un thread (asyncio.to_thread): nel ciclo del server fermerebbero per secondi display e inserimenti di tutti."""
+import asyncio
 import logging
 import os
 import secrets
@@ -38,12 +42,12 @@ def _torna(esito: str | None = None, errore: str | None = None) -> RedirectRespo
     return RedirectResponse(f"/admin/backup{query}", status_code=303)
 
 
-def _scarica_temporaneo(crea, nome: str) -> FileResponse:
-    """Crea un file temporaneo, lo manda al browser e poi lo cancella."""
+async def _scarica_temporaneo(crea, nome: str) -> FileResponse:
+    """Crea un file temporaneo (in un thread), lo manda al browser e poi lo cancella."""
     fd, tmp = tempfile.mkstemp(suffix=".db")
     os.close(fd)
     percorso = Path(tmp)
-    crea(percorso)
+    await asyncio.to_thread(crea, percorso)
     return FileResponse(percorso, filename=nome, media_type="application/octet-stream",
                         background=BackgroundTask(percorso.unlink, missing_ok=True))
 
@@ -62,7 +66,7 @@ async def pagina(request: Request, db: Session = Depends(get_db)):
 async def esporta_tutto(request: Request):
     _solo_locale(request)
     nome = f"Gare di Mate - tutte le gare {datetime.now():%Y-%m-%d}.db"
-    return _scarica_temporaneo(lambda p: backup.esporta(p, None, tipo="tutte le gare"), nome)
+    return await _scarica_temporaneo(lambda p: backup.esporta(p, None, tipo="tutte le gare"), nome)
 
 
 @router.get("/esporta")
@@ -77,7 +81,7 @@ async def esporta_gara(request: Request, comp_id: int, db: Session = Depends(get
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
-    return _scarica_temporaneo(lambda p: backup.esporta(p, [comp_id]), f"{backup.nome_gara(comp)}.db")
+    return await _scarica_temporaneo(lambda p: backup.esporta(p, [comp_id]), f"{backup.nome_gara(comp)}.db")
 
 
 @router.get("/scarica")
@@ -103,10 +107,10 @@ async def importa_file(request: Request, file: UploadFile = File(...)):
                 letti += len(blocco)
                 if letti > MAX_CARICAMENTO:
                     return _torna(errore="Il file è troppo grande per essere un backup di Gare di Mate.")
-                out.write(blocco)
+                await asyncio.to_thread(out.write, blocco)
         if letti == 0:
             return _torna(errore="Scegliere un file da importare.")
-        codice = backup.prepara(tmp)
+        codice = await asyncio.to_thread(backup.prepara, tmp)
     except backup.ErroreImportazione as e:
         return _torna(errore=str(e))
     finally:
@@ -120,7 +124,7 @@ async def ripristina(request: Request):
     _solo_locale(request)
     form = await request.form()
     try:
-        codice = backup.prepara(backup.risolvi(str(form.get("f", ""))))
+        codice = await asyncio.to_thread(backup.prepara, backup.risolvi(str(form.get("f", ""))))
     except backup.ErroreImportazione as e:
         return _torna(errore=str(e))
     return RedirectResponse(f"/admin/backup/importa/{codice}", status_code=303)
@@ -130,7 +134,7 @@ async def ripristina(request: Request):
 async def scelte(request: Request, codice: str, db: Session = Depends(get_db)):
     _solo_locale(request)
     try:
-        gare, meta = backup.analizza(backup.file_in_attesa(codice), db)
+        gare, meta = await asyncio.to_thread(backup.analizza, backup.file_in_attesa(codice), db)
     except backup.ErroreImportazione as e:
         return _torna(errore=str(e))
     return templates.TemplateResponse("admin/importa.html", {
@@ -156,10 +160,10 @@ async def conferma(request: Request, codice: str, db: Session = Depends(get_db))
     form = await request.form()
     scelte = {}
     for chiave, valore in form.items():
-        if chiave.startswith("gara-") and chiave[5:].isdigit():
+        if chiave.startswith("gara-") and formato.solo_cifre(chiave[5:]):
             scelte[int(chiave[5:])] = str(valore)
     try:
-        esito = backup.importa(codice, scelte, db)
+        esito = await asyncio.to_thread(backup.importa, codice, scelte, db)
     except backup.ErroreImportazione as e:
         return RedirectResponse(f"/admin/backup/importa/{codice}?errore={quote(str(e))}", status_code=303)
     for comp_id in esito.id_toccati:

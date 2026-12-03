@@ -113,9 +113,8 @@ def _numero(valore: str, cosa: str) -> int:
 
 
 def _cifre(valore: str, massimo: int = 6) -> bool:
-    """Solo cifre 0-9, al massimo `massimo`: isdigit() da solo accetta anche "²" o "４", che int() rifiuta o
-    che non sono la risposta scritta dalla squadra, e un numero lunghissimo fa fallire int()."""
-    return 0 < len(valore) <= massimo and valore.isascii() and valore.isdigit()
+    """Solo cifre 0-9, al massimo `massimo` (vedi formato.solo_cifre)."""
+    return formato.solo_cifre(valore, massimo)
 
 
 def _team(db: Session, comp_id: int, team_number: str) -> Team:
@@ -492,7 +491,7 @@ async def inserimento_aggiungi_consegna(
             raise InputError("Il problema scelto non esiste in questa gara.")
         answer = _risposta(answer)
         m, s = minutes.strip() or "0", seconds.strip() or "0"
-        if not (m.isdigit() and s.isdigit()):
+        if not (_cifre(m) and _cifre(s)):
             raise InputError("Il tempo di gara va indicato in minuti e secondi (solo cifre).")
         if int(s) > 59:
             raise InputError("I secondi devono essere da 0 a 59.")

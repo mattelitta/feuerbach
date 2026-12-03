@@ -7,6 +7,7 @@ import threading
 import tkinter as tk
 import urllib.request
 import webbrowser
+from logging.handlers import RotatingFileHandler
 from tkinter import messagebox
 
 from gdm.paths import DATA_DIR, ROOT_DIR
@@ -18,14 +19,37 @@ HTTPS_PORT = server.HTTPS_PORT   # gli altri dispositivi, cifrata
 LOCAL_URL = f"http://localhost:{PORT}"
 LOG_PATH = DATA_DIR / "gare-di-mate.log"
 
-_log_stream = open(LOG_PATH, "a", encoding="utf-8", buffering=1)
-# Nell'eseguibile senza console stdout/stderr sono None: li mandiamo al file di log.
+LOG_MAX_BYTES = 10 * 1024 * 1024  # poi il file diventa gare-di-mate.log.1 (fino a .5): al massimo ~60 MB
+LOG_COPIE = 5
+
+
+class _VersoIlLog:
+    """stdout/stderr dell'eseguibile senza console (che li ha a None) mandati nel log riga per riga. Non scrivono
+    direttamente nel file: su Windows un file aperto da un altro punto non si potrebbe rinominare per la rotazione."""
+    def __init__(self, livello: int):
+        self.livello, self._resto = livello, ""
+
+    def write(self, testo: str) -> int:
+        self._resto += testo
+        while "\n" in self._resto:
+            riga, self._resto = self._resto.split("\n", 1)
+            if riga.strip():
+                logging.getLogger("output").log(self.livello, riga)
+        return len(testo)
+
+    def flush(self):
+        pass
+
+
+# Log con rotazione: ogni richiesta dei display finisce nel log (uvicorn.access), e durante una gara lunga, o con
+# qualcuno che tempesta il server di richieste, un file unico crescerebbe senza limiti fino a riempire il disco.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                    handlers=[RotatingFileHandler(LOG_PATH, maxBytes=LOG_MAX_BYTES, backupCount=LOG_COPIE,
+                                                  encoding="utf-8")])
 if sys.stdout is None:
-    sys.stdout = _log_stream
+    sys.stdout = _VersoIlLog(logging.INFO)
 if sys.stderr is None:
-    sys.stderr = _log_stream
-logging.basicConfig(stream=_log_stream, level=logging.INFO,
-                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    sys.stderr = _VersoIlLog(logging.ERROR)
 
 FONT = "Segoe UI"
 GREEN, ORANGE, RED = "#15803d", "#c2410c", "#b91c1c"
