@@ -138,6 +138,9 @@ Regia restano sul computer server. Gli account:
   risposte fino alla fine e i jolly fino alla loro scadenza. Non correggono nulla; lo storico delle
   consegne delle loro squadre lo vedono solo se è permesso nei parametri della gara.
   Non sanno se una risposta è giusta: né la conferma dell'invio né lo storico lo dicono.
+  Il jolly vale per tutto il problema, anche per le risposte già consegnate: per questo una squadra
+  non può sceglierlo su un problema a cui ha già risposto, né spostarlo da un problema così (dal
+  display vedrebbe se i suoi punti sono saliti). Se serve una correzione la fa lo staff.
 
 Le password degli account di gara sono leggibili (pagina **Accessi**, tasto «Mostra»: serve se una
 squadra la perde) e si possono stampare su schede da ritagliare; «Nuova password» ne crea una nuova e
@@ -161,7 +164,9 @@ viene archiviata. Sono nei backup della gara, non nei file esportati con «Espor
   mostra quando succederà; per la gara successiva se ne imposta una nuova. Gli account delle gare
   non cambiano (smettono di funzionare quando la loro gara viene archiviata).
 - **Tentativi limitati.** Dopo 5 accessi errati un indirizzo è bloccato per un minuto (poi per
-  tempi crescenti); con molti errori da più indirizzi gli accessi sono sospesi per un minuto. Durante
+  tempi crescenti); con molti errori da più indirizzi, per un minuto ogni indirizzo che ha sbagliato
+  è bloccato al primo errore. I dispositivi da cui si è già entrati e quelli che non hanno sbagliato
+  entrano comunque: chi sbaglia apposta non può impedire agli altri di entrare. Durante
   un blocco è rifiutata anche la password giusta. I blocchi e gli eventi recenti compaiono in
   *Dispositivi collegati*, con il tasto per togliere i blocchi.
 
@@ -176,7 +181,9 @@ Gare di Mate protegge la gara anche da chi è collegato alla stessa rete e conos
 - ciò che i display non mostrano non viene nemmeno inviato: con l'oscuramento nessun punteggio, e
   della classifica finale solo le posizioni già svelate. Il display pubblico (l'unico che aprono gli
   account di gara) riceve solo i dati della vista che sta mostrando: per esempio con la classifica i
-  punti totali, ma non il risultato di ogni squadra su ogni problema;
+  punti totali, ma non il risultato di ogni squadra su ogni problema, e i valori dei problemi solo
+  nelle viste che li mostrano. I telefoni delle squadre che guardano il display pubblico non compaiono
+  in Regia come dispositivi collegati al display (e non ne cambiano l'ultimo contatto);
 - moduli inviati da altri siti, pagine incorporate in altri siti e nomi di server falsi sono rifiutati;
 - gli altri dispositivi possono inviare solo richieste piccole (le risposte, l'accesso): una richiesta
   enorme viene rifiutata prima di essere letta, così nessuno può esaurire la memoria del server;
@@ -197,10 +204,7 @@ Limiti da conoscere:
 
 - chi è sulla stessa rete può sempre **disturbarla** (per esempio disturbando il Wi-Fi o
   sovraccaricando il server): nessun programma lo impedisce. Il computer server continua comunque
-  a funzionare, e da lì si possono inserire le consegne. Anche il blocco degli accessi dopo molti
-  tentativi errati da più indirizzi si può provocare di proposito: i dispositivi già collegati
-  continuano a lavorare, ma per un minuto nessuno riesce a entrare; conviene quindi far entrare
-  display e squadre prima dell'inizio;
+  a funzionare, e da lì si possono inserire le consegne;
 - l'avviso del certificato si accetta "sulla fiducia": chi controlla attivamente la rete potrebbe
   presentare un proprio certificato al suo posto. Il confronto dell'impronta (vedi sopra) svela il
   trucco; accettare l'avviso solo al primo collegamento, e insospettirsi se ricompare senza che sia

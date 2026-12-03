@@ -265,6 +265,20 @@ finally:
 check("accesso: lo stesso calcolo per nomi utente inesistenti, account di gara e admin (tempo uguale)",
       len(set(conteggi)) == 1, str(conteggi))
 
+# Blocco globale provocato di proposito (4 indirizzi × 5 errori): chi non ha sbagliato entra ancora
+L = auth.LoginLimiter()
+L.success("10.0.0.50")  # un tablet entrato prima della gara
+for i in range(4):
+    for _ in range(5):
+        L.failure(f"10.0.0.{i + 1}")
+L.failure("10.0.0.50")  # anche un errore di battitura del tablet
+check("blocco globale attivo dopo 20 errori da 4 indirizzi", L.global_locked_until > time.monotonic())
+check("...ma un dispositivo nuovo senza errori e uno già entrato possono ancora entrare",
+      L.wait_seconds("10.0.0.99") == 0 and L.wait_seconds("10.0.0.50") == 0)
+L.failure("10.0.0.98")
+check("...mentre un indirizzo nuovo che sbaglia ha un solo tentativo (chi cambia indirizzo non va avanti)",
+      L.wait_seconds("10.0.0.98") > 0 and L.wait_seconds("10.0.0.1") > 0)
+
 # ============================================================================================
 # 5. Dispositivi in rete
 # ============================================================================================
@@ -388,8 +402,11 @@ api = f"/display/api/1/schermo/{pub_disp}/stato"
 for vista in ("message", "test", "problem_values", "final_ranking"):
     req(f"/regia/1/display/{pub_disp}/vista", {"view": vista})
     d = json.loads(r(sq, api)[2])
-    check(f"display pubblico sulla vista «{vista}»: nessuna squadra né risolutori nei dati",
-          d["view"] == vista and d["teams"] == [] and all(p["num_solvers"] is None for p in d["problems"]))
+    valori = vista == "problem_values"
+    check(f"display pubblico sulla vista «{vista}»: nessuna squadra né risolutori nei dati"
+          + (", valori dei problemi sì" if valori else ", nemmeno i valori dei problemi"),
+          d["view"] == vista and d["teams"] == [] and bool(d["problems"]) == valori
+          and all(p["num_solvers"] is None for p in d["problems"]))
 req(f"/regia/1/display/{pub_disp}/vista", {"view": "ranking"})
 d = json.loads(r(sq, api)[2])
 check("display pubblico sulla classifica: punti totali sì, dettaglio per problema e risolutori no",
@@ -399,6 +416,42 @@ req(f"/regia/1/display/{pub_disp}/vista", {"view": "matrix"})
 d = json.loads(r(sq, api)[2])
 check("display pubblico sulla griglia: il dettaglio c'è (è quello che mostra)",
       d["teams"] and all("problem_solved" in t for t in d["teams"]) and d["problems"][0]["num_solvers"] is not None)
+
+# jolly scelto dopo aver visto (dal display) se una risposta consegnata era giusta
+team1 = db("SELECT id FROM teams WHERE competition_id=1 AND number=1")[0][0]
+
+
+def jolly_sq(problema):
+    st, h, _ = r(sq, "/inserimento/1/jolly", {"team_number": "01", "problem_number": problema})
+    return unquote(h.get("location", ""))
+
+
+def jolly_ora():
+    righe = db("SELECT p.number FROM jolly_choices j JOIN problems p ON p.id = j.problem_id WHERE j.team_id=?", (team1,))
+    return righe[0][0] if righe else None
+
+
+check("squadra: jolly su un problema già consegnato (01) rifiutato", "già consegnato" in jolly_sq("01") and jolly_ora() is None)
+check("squadra: jolly su un problema non consegnato (02), poi spostato su un altro non consegnato (03)",
+      "errore" not in jolly_sq("02") and "errore" not in jolly_sq("03") and jolly_ora() == 3)
+r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "03", "answer": "1"})
+check("squadra: dopo una consegna sul problema del jolly, il jolly non si sposta più",
+      "non si può più spostare" in jolly_sq("04") and jolly_ora() == 3)
+check("squadra: ripetere la stessa scelta non è un errore", "errore" not in jolly_sq("03") and jolly_ora() == 3)
+req("/inserimento/1/jolly", {"team_number": "01", "problem_number": "01"})
+check("lo staff dal computer server (o l'admin) resta libero di correggere il jolly", jolly_ora() == 1)
+
+# il telefono di una squadra che guarda il display pubblico non diventa "lo schermo in sala" per la Regia
+db("UPDATE displays SET ip_address='192.0.2.10', last_seen=NULL WHERE id=?", (pub_disp,))
+r(sq, f"/display/1/schermo/{pub_disp}")
+r(sq, api)
+check("squadra sul display pubblico: ultimo contatto e indirizzo del display non cambiano, la Regia non la elenca",
+      db("SELECT ip_address, last_seen FROM displays WHERE id=?", (pub_disp,)) == [("192.0.2.10", None)]
+      and REMOTE_IP not in req("/regia/1")[2])
+pd, st = entra(pub[0], pub[1])
+r(pd, api)
+check("...l'account del display pubblico sì (è il PC del proiettore)",
+      db("SELECT ip_address FROM displays WHERE id=?", (pub_disp,)) == [(REMOTE_IP,)])
 
 # X-Forwarded-For con un server avviato su un computer dove FORWARDED_ALLOW_IPS=* (variabile letta da uvicorn)
 import os  # noqa: E402

@@ -442,9 +442,12 @@ def pulizia_inattivita(db, adesso: datetime | None = None) -> bool:
 class LoginLimiter:
     """Dopo MAX_FAILURES errori in WINDOW secondi un indirizzo è bloccato per LOCK secondi,
     raddoppiati a ogni nuovo blocco (fino a MAX_LOCK). Oltre GLOBAL_MAX errori al minuto da
-    tutti gli indirizzi insieme (chi prova a cambiare indirizzo) si blocca ogni accesso per
-    GLOBAL_LOCK secondi. Durante un blocco anche la password giusta viene rifiutata, altrimenti
-    i tentativi continuerebbero. L'Admin può togliere i blocchi."""
+    tutti gli indirizzi insieme (chi prova a cambiare indirizzo) per GLOBAL_LOCK secondi è bloccato
+    ogni indirizzo che ha sbagliato negli ultimi WINDOW secondi: chi cambia indirizzo ha un solo
+    tentativo per indirizzo. Restano liberi gli indirizzi senza errori recenti e quelli da cui
+    qualcuno è già entrato: altrimenti chiunque, sbagliando apposta da più indirizzi, impedirebbe a
+    tutti di entrare durante la gara. Durante un blocco anche la password giusta viene rifiutata,
+    altrimenti i tentativi continuerebbero. L'Admin può togliere i blocchi."""
     MAX_FAILURES = 5
     WINDOW = 600
     LOCK = 60
@@ -453,23 +456,31 @@ class LoginLimiter:
     GLOBAL_LOCK = 60
 
     def __init__(self):
+        self.entrati: set[str] = set()  # indirizzi da cui qualcuno è entrato (restano anche dopo "Togli i blocchi")
         self.reset()
 
     def reset(self):
         self.failures: dict[str, deque] = {}
         self.locked_until: dict[str, float] = {}
         self.lock_count: dict[str, int] = {}
+        self.ultimo_errore: dict[str, float] = {}
         self.global_failures: deque = deque()
         self.global_locked_until = 0.0
 
     def wait_seconds(self, ip: str) -> int:
         """Secondi di blocco rimasti per questo indirizzo (0 = può provare)."""
         now = time.monotonic()
-        remaining = max(self.locked_until.get(ip, 0) - now, self.global_locked_until - now, 0)
+        remaining = max(self.locked_until.get(ip, 0) - now, 0)
+        if (self.global_locked_until > now and ip not in self.entrati
+                and now - self.ultimo_errore.get(ip, -self.WINDOW - 1) <= self.WINDOW):
+            remaining = max(remaining, self.global_locked_until - now)
         return int(remaining + 0.999)
 
     def failure(self, ip: str):
         now = time.monotonic()
+        self.ultimo_errore[ip] = now
+        if len(self.ultimo_errore) > 10000:  # molti indirizzi diversi: si tengono gli errori recenti
+            self.ultimo_errore = {k: v for k, v in self.ultimo_errore.items() if now - v <= self.WINDOW}
         q = self.failures.setdefault(ip, deque())
         q.append(now)
         while q and q[0] < now - self.WINDOW:
@@ -488,17 +499,20 @@ class LoginLimiter:
         if len(g) >= self.GLOBAL_MAX and self.global_locked_until < now:
             self.global_locked_until = now + self.GLOBAL_LOCK
             g.clear()
-            events.add(f"Troppi tentativi errati da più indirizzi: accessi sospesi per {self.GLOBAL_LOCK} s")
+            events.add(f"Troppi tentativi errati da più indirizzi: per {self.GLOBAL_LOCK} s bloccati gli indirizzi "
+                       "che hanno sbagliato (non quelli da cui si è già entrati)")
 
     def success(self, ip: str):
         self.failures.pop(ip, None)
         self.lock_count.pop(ip, None)
+        self.ultimo_errore.pop(ip, None)
+        self.entrati.add(ip)
 
     def active_locks(self) -> list[tuple[str, int]]:
-        out = [(ip, self.wait_seconds(ip)) for ip in self.locked_until]
-        out = [(ip, s) for ip, s in out if s > 0]
-        if self.global_locked_until > time.monotonic():
-            out.append(("tutti gli indirizzi", self.wait_seconds("")))
+        now = time.monotonic()
+        out = [(ip, int(t - now + 0.999)) for ip, t in self.locked_until.items() if t > now]
+        if self.global_locked_until > now:
+            out.append(("indirizzi con errori recenti", int(self.global_locked_until - now + 0.999)))
         return out
 
 

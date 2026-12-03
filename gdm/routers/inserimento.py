@@ -80,6 +80,24 @@ def require_tempi(comp: Competition, acc: auth.Accesso, jolly: bool = False):
         raise InputError("Il tempo per scegliere il jolly è scaduto.")
 
 
+def require_jolly_alla_cieca(db: Session, comp_id: int, team: Team, problem: Problem, existing: JollyChoice | None):
+    """Account delle squadre: il jolly vale per tutto il problema (anche per le consegne già fatte), e dal display
+    pubblico una squadra vede se i suoi punti salgono o scendono. Quindi niente jolly su un problema per cui ha già
+    consegnato una risposta, e niente spostamento del jolly da un problema così: altrimenti si raddoppierebbe una
+    risposta che si sa giusta, o si toglierebbe il raddoppio a una sbagliata. Admin e computer server sono liberi."""
+    def consegnato(problem_id: int) -> bool:
+        return db.query(Submission.id).filter_by(competition_id=comp_id, team_id=team.id,
+                                                 problem_id=problem_id).first() is not None
+    if existing is not None and existing.problem_id == problem.id:
+        return  # stessa scelta di prima: nulla cambia
+    if existing is not None and consegnato(existing.problem_id):
+        raise InputError("Il jolly è su un problema per cui la squadra ha già consegnato una risposta: non si può "
+                         "più spostare (rivolgersi allo staff).")
+    if consegnato(problem.id):
+        raise InputError(f"La squadra ha già consegnato una risposta al problema {problem.number:02d}: il jolly va "
+                         "scelto su un problema non ancora consegnato.")
+
+
 def require_squadra(acc: auth.Accesso, team: Team):
     if not acc.squadra(team.id):
         raise InputError(f"Questo account non può inserire per la squadra {team.number:02d}.")
@@ -227,11 +245,13 @@ async def inserimento_jolly(
         team = _team(db, comp_id, team_number)
         require_squadra(acc, team)
         problem = _problem(db, comp_id, problem_number)
+        existing = db.query(JollyChoice).filter_by(competition_id=comp_id, team_id=team.id).first()
+        if not acc.completo:
+            require_jolly_alla_cieca(db, comp_id, team, problem, existing)
     except InputError as e:
         return _torna(f"/inserimento/{comp_id}", f"Jolly non registrato. {e}")
 
     # Remove previous jolly for this team if any
-    existing = db.query(JollyChoice).filter_by(competition_id=comp_id, team_id=team.id).first()
     if existing:
         db.delete(existing)
 

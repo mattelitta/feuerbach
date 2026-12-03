@@ -37,6 +37,18 @@ def _controlla_display(request: Request, disp: Display):
         raise HTTPException(status_code=403, detail="Questo account può aprire solo il display pubblico della sua gara")
 
 
+def _segna_schermo(request: Request, disp: Display, db: Session):
+    """Ultimo contatto e dispositivi collegati al display, mostrati dalla Regia. Non per gli account delle squadre:
+    i loro telefoni guardano il display pubblico ma non sono lo schermo in sala, e la Regia li scambierebbe per
+    il PC del proiettore (che potrebbe essere spento)."""
+    if auth.accesso(request).kind == auth.KIND_SQUADRE:
+        return
+    disp.last_seen = datetime.utcnow()
+    disp.ip_address = get_client_ip(request)  # ultimo dispositivo visto (per "ultimo contatto")
+    collegamenti.segna(disp.id, disp.ip_address)
+    db.commit()
+
+
 @router.get("/", response_class=HTMLResponse)
 async def display_home(request: Request, db: Session = Depends(get_db)):
     if (vai := _vai_al_pubblico(request)) is not None:
@@ -88,12 +100,7 @@ async def display_view(
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
     _controlla_display(request, disp)
-
-    # Update IP and last_seen
-    disp.ip_address = get_client_ip(request)
-    disp.last_seen = datetime.utcnow()
-    collegamenti.segna(display_id, disp.ip_address)
-    db.commit()
+    _segna_schermo(request, disp, db)
 
     return templates.TemplateResponse("display/viewer.html", {
         "request": request,
@@ -129,11 +136,7 @@ async def display_api_stato(request: Request, comp_id: int, display_id: int, db:
     if not disp or disp.competition_id != comp_id:
         raise HTTPException(status_code=404)
     _controlla_display(request, disp)
-
-    disp.last_seen = datetime.utcnow()
-    disp.ip_address = get_client_ip(request)  # ultimo dispositivo visto (per "ultimo contatto")
-    collegamenti.segna(display_id, disp.ip_address)
-    db.commit()
+    _segna_schermo(request, disp, db)
     # il display pubblico non è mai interno: lo vedono anche le squadre
     stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal and not disp.is_public,
                          text_scale=disp.text_scale or 3, solo_vista=bool(disp.is_public))
@@ -152,14 +155,16 @@ def info_schermo(request: Request, disp: Display) -> dict:
     # "Completo (inserimento e display)" -> in grande "Completo", sotto "inserimento e display"
     nome, _, dettaglio = accesso.partition(" (")
     sessione = getattr(request.state, "session", None)
-    return {"nome": disp.name, "ip": disp.ip_address, "interno": bool(disp.internal) and not disp.is_public,
+    return {"nome": disp.name, "ip": get_client_ip(request), "interno": bool(disp.internal) and not disp.is_public,
             "accesso": nome, "accesso_dettaglio": dettaglio.rstrip(")"), "ruolo": ruolo,
             "utente": sessione.username if sessione else ""}
 
 
-# Display pubblico: viste che mostrano le squadre con i punti totali, e quelle con il risultato su ogni problema
+# Display pubblico: viste che mostrano le squadre con i punti totali, quelle con il risultato su ogni problema
+# e quelle con i valori dei problemi
 VISTE_DETTAGLIO = ("competition_status", "matrix")
 VISTE_SQUADRE = ("ranking", "team_list") + VISTE_DETTAGLIO
+VISTE_PROBLEMI = ("problem_values",) + VISTE_DETTAGLIO  # problemi con il loro valore
 
 
 def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text_scale: int,
@@ -227,6 +232,7 @@ def stato_viewer(comp: Competition, db: Session, view: str, internal: bool, text
             "num_solvers": len(ps.solvers) if dettaglio else None,
         }
         for ps in sorted(prob_states.values(), key=lambda x: x.number)
+        if not solo_vista or view in VISTE_PROBLEMI  # i valori dicono anche quando un problema è stato risolto
     ]
 
     return {
