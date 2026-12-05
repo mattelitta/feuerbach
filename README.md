@@ -1,4 +1,6 @@
-# Gare di Mate
+# Feuerbach
+
+**Gare di matematica a squadre.** Fino alla versione 1.5 si chiamava *Gare di Mate*. Il nome e il logo vengono dalla circonferenza di Feuerbach (dei nove punti) di un triangolo.
 
 Software di gestione per gare a squadre di matematica. Permette di amministrare gare, inserire soluzioni in tempo reale e mostrare classifiche e statistiche su display distribuiti in rete locale.
 
@@ -7,7 +9,7 @@ Software di gestione per gare a squadre di matematica. Permette di amministrare 
 - **Admin** — creazione e gestione gare; squadre e problemi (nella pagina "Modifica parametri", per non toccarli per sbaglio durante la gara); bonus o penalizzazioni in punti; controllo stato (avvia / pausa / riprendi / termina) e avanzamento manuale del tempo di gara; archivio delle gare concluse; viste dei display (classifica, valori problemi, stato gara, matrice) da aprire in un tab a sé, sempre interne (ignorano l'oscuramento e mostrano i jolly) anche per le gare archiviate; accessibile solo dal dispositivo host
 - **Backup, esportazione e importazione** — pagina "Backup" dell'Admin. Backup automatici di ogni gara: uno a ogni minuto di gara (restano gli ultimi 5 e uno per ogni quarto d'ora, cancellati quando la gara viene archiviata) e uno definitivo alla fine, sovrascritto a ogni calcolo della classifica finale e all'archiviazione; una copia di ogni gara prima di eliminarla. Esportazione di una gara o di tutte in un file e importazione su un altro computer: se una gara è già presente (riconosciuta da un codice univoco, non dall'id) si sceglie se sostituirla, tenerle entrambe o saltarla. Ripristinare un backup è importarlo; una gara che era in corso torna in pausa al minuto del backup
 - **Importazione di squadre e problemi** — in "Modifica parametri", sezione "Importa da un foglio di calcolo": si incollano le righe copiate da Excel o LibreOffice (o separate da «;» o «,»), si controlla l'anteprima riga per riga (nuove, aggiornate, da correggere) e si conferma; con un errore non viene salvato nulla
-- **Logo della gara** — in "Modifica parametri" si può caricare il logo dell'ente organizzatore (PNG, JPEG, WebP o SVG): compare sui display al posto di quello di Gare di Mate (sul tema scuro su un riquadro bianco) e in alto a destra nel PDF dei risultati; le pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e backup
+- **Logo della gara** — in "Modifica parametri" si può caricare il logo dell'ente organizzatore (PNG, JPEG, WebP o SVG): compare sui display al posto di quello di Feuerbach (sul tema scuro su un riquadro bianco) e in alto a destra nel PDF dei risultati; le pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e backup
 - **Dati in Excel e CSV** — dalla pagina della gara, in qualunque momento: un file Excel con un foglio per tabella (gara e parametri, classifica, punti per problema, problemi, consegne, jolly, bonus e penalità), oppure una tabella alla volta in CSV (separatore «;», per Excel in italiano). Per statistiche o per pubblicare i risultati
 - **PDF dei risultati** — a gara terminata e classifica calcolata, l'Admin scarica un PDF con la classifica finale e i valori dei problemi come grafici a barre e lo stato della gara
 - **Consegne con il tempo** — dallo storico consegne l'Admin può aggiungere una consegna dimenticata indicandone il tempo di gara (non oltre quello attuale); i punteggi si ricalcolano come se fosse stata inserita in quel momento; nello storico dell'Admin (e solo lì) queste consegne sono segnate "aggiunta da Admin"
@@ -27,14 +29,14 @@ Solo per l'installazione da sorgente (l'installer Windows include già tutto):
 
 ## Installazione su Windows (consigliata)
 
-1. Scaricare ed eseguire `GareDiMate-Setup-<versione>.exe` e seguire la procedura guidata.
+1. Scaricare ed eseguire `Feuerbach-Setup-<versione>.exe` e seguire la procedura guidata.
    Python non serve: è già incluso.
-2. Aprire **Gare di Mate** dall'icona sul desktop. Si apre una finestra che avvia il server,
+2. Aprire **Feuerbach** dall'icona sul desktop. Si apre una finestra che avvia il server,
    mostra l'indirizzo per gli altri dispositivi e apre il pannello Admin nel browser.
 3. Tenere aperta la finestra per tutta la gara: chiudendola il server si ferma.
 
-L'installer configura da solo il firewall di Windows (solo per Gare di Mate, porte 8000 e 8443,
-dispositivi della rete locale). I dati sono salvati in `Documenti\Gare di Mate` e restano
+L'installer configura da solo il firewall di Windows (solo per Feuerbach, porte 8000 e 8443,
+dispositivi della rete locale). I dati sono salvati in `Documenti\Gare di Mate` (la cartella ha tenuto il nome di prima) e restano
 anche disinstallando il programma.
 
 Al primo avvio Windows può mostrare "Windows ha protetto il PC" (l'eseguibile non è firmato
@@ -44,8 +46,8 @@ L'app funziona completamente offline: non serve una connessione a internet.
 
 **Aggiornare**: scaricare il nuovo installer dalla pagina
 [Releases](https://github.com/mattelitta/gare-di-mate/releases) ed eseguirlo. Riconosce la versione
-già installata e la aggiorna; se Gare di Mate è aperto propone di chiuderlo. Le gare salvate restano.
-La versione installata è scritta in basso nella finestra di Gare di Mate.
+già installata e la aggiorna (anche quelle che si chiamavano ancora Gare di Mate: toglie il vecchio eseguibile, i vecchi collegamenti e la vecchia regola del firewall); se Feuerbach è aperto propone di chiuderlo. Le gare salvate restano.
+La versione installata è scritta in basso nella finestra di Feuerbach.
 Se la nuova versione cambia la struttura del database, le gare salvate vengono adattate in automatico
 già durante l'installazione; prima viene salvata una copia di sicurezza (`gare-backup-….db`) nella
 cartella `Documenti\Gare di Mate\backup\aggiornamenti`.
@@ -55,7 +57,7 @@ fatte prima degli aggiornamenti; `gare` il backup definitivo di ogni gara termin
 `durante la gara` (backup a ogni minuto, cancellati all'archiviazione) ed `eliminate` (copie delle gare
 eliminate o sostituite). Si scaricano e si ripristinano dalla pagina **Backup** dell'Admin.
 
-**Disinstallare**: menu Start → cartella *Gare di Mate* → *Disinstalla Gare di Mate*
+**Disinstallare**: menu Start → cartella *Feuerbach* → *Disinstalla Feuerbach*
 (oppure Impostazioni → App). Le gare salvate in `Documenti\Gare di Mate` non vengono eliminate.
 
 ### Stile delle pagine
@@ -78,7 +80,7 @@ e Inno Setup 6 (`winget install JRSoftware.InnoSetup`). Poi:
 1. eseguire la suite completa: `python tests/run.py --completa`;
 2. aggiornare il numero di versione nel file `VERSION` (es. `1.1.0`);
 3. eseguire `build_installer.bat`;
-4. pubblicare `dist\GareDiMate-Setup-<versione>.exe` come nuova release su GitHub.
+4. pubblicare `dist\Feuerbach-Setup-<versione>.exe` come nuova release su GitHub.
 
 ## Installazione da sorgente (sviluppo, Linux, macOS)
 
@@ -106,7 +108,7 @@ python -m gdm.server        # dalla cartella del progetto; porte predefinite: 80
 ```
 
 Gli script rilevano automaticamente un eventuale ambiente virtuale nella cartella `venv/`.
-Avviato da sorgente, Gare di Mate tiene database, backup e certificato nella cartella `dati/`
+Avviato da sorgente, Feuerbach tiene database, backup e certificato nella cartella `dati/`
 del progetto (esclusa da git); installato, in `Documenti\Gare di Mate`.
 
 Il server sarà accessibile su:
@@ -149,7 +151,7 @@ squadra la perde) e si possono stampare su schede da ritagliare; «Nuova passwor
 scollega i dispositivi di quell'account. Gli account di una gara funzionano solo finché la gara non
 viene archiviata. Sono nei backup della gara, non nei file esportati con «Esporta».
 
-- **Collegamento cifrato (HTTPS).** Al primo avvio Gare di Mate crea un certificato per gli
+- **Collegamento cifrato (HTTPS).** Al primo avvio Feuerbach crea un certificato per gli
   indirizzi di questo computer (cartella `certificato` nei dati; la chiave privata non lascia mai il
   computer). Non essendo rilasciato da un ente pubblico, alla prima apertura il browser mostra un
   avviso di sicurezza: è normale, si accetta una volta per dispositivo (e di nuovo se cambia
@@ -174,7 +176,7 @@ viene archiviata. Sono nei backup della gara, non nei file esportati con «Espor
 
 ### Sicurezza della rete
 
-Gare di Mate protegge la gara anche da chi è collegato alla stessa rete e conosce il programma:
+Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce il programma:
 
 - il traffico tra il server e gli altri dispositivi è cifrato (HTTPS): non si possono leggere
   password, risposte corrette, consegne o classifiche intercettando i pacchetti;
@@ -310,7 +312,7 @@ gare-di-mate/
 ├── launcher.py          # Finestra di avvio (eseguibile Windows); log in gare-di-mate.log con rotazione (10 MB × 5)
 ├── tests/               # Test automatici (run.py: suite rapida e completa) e i loro script:
 │                        #   setup_test.py (gara di prova), test_data.py, test_live.py, test_layout.py
-├── packaging/           # Configurazione PyInstaller e Inno Setup, icona; stile/ per compilare lo stile delle pagine
+├── packaging/           # Configurazione PyInstaller e Inno Setup, logo e icona (make_icon.py); stile/ per compilare lo stile delle pagine
 ├── dati/                # (da sorgente, esclusa da git) database, backup, certificato
 ├── VERSION              # Numero di versione usato dall'installer
 ├── build_installer.bat  # Crea l'installer Windows
@@ -329,8 +331,9 @@ I test girano su una copia temporanea del progetto con una porta libera: la cart
 python tests/run.py
 
 # Suite completa (qualche minuto): prima di compilare una versione definitiva.
-# Aggiunge i test di sicurezza in rete, crash veri con riavvio, la modalità --migra
-# dell'installer, una gara di 2 minuti, i backup e il controllo dell'impaginazione in un browser.
+# Aggiunge i test di sicurezza in rete, gli attacchi simulati, la scadenza dopo 24 ore di inattività,
+# crash veri con riavvio, la modalità --migra dell'installer, una gara di 2 minuti, i backup
+# e il controllo dell'impaginazione in un browser.
 python tests/run.py --completa
 
 # Dettaglio di ogni controllo

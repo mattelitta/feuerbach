@@ -1,7 +1,10 @@
-﻿; Installer Windows di Gare di Mate (Inno Setup 6). Si compila con build_installer.bat.
+﻿; Installer Windows di Feuerbach (Inno Setup 6), fino alla 1.5 "Gare di Mate". Si compila con build_installer.bat.
 ; Eseguito sopra una versione già installata la aggiorna (stesso AppId); i dati in Documenti restano.
-#define AppName "Gare di Mate"
-#define AppExe "GareDiMate.exe"
+#define AppName "Feuerbach"
+#define AppExe "Feuerbach.exe"
+; Nomi fino alla versione 1.5: servono per chiudere il programma vecchio e togliere i suoi collegamenti.
+#define OldName "Gare di Mate"
+#define OldExe "GareDiMate.exe"
 #define AppId "8F3B2C41-6D7E-4A5B-9C10-2E4F6A8B0D13"
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -16,14 +19,16 @@ AppPublisher={#AppName}
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
+; la cartella del menu Start prende il nome nuovo anche aggiornando (quella vecchia è tolta in [InstallDelete])
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=admin
 OutputDir=..\dist
-OutputBaseFilename=GareDiMate-Setup-{#AppVersion}
+OutputBaseFilename=Feuerbach-Setup-{#AppVersion}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
-UninstallDisplayName={#AppName}
+UninstallDisplayName={#AppName} - gare di matematica a squadre
 InfoAfterFile=dopo_installazione.txt
 Compression=lzma2
 SolidCompression=yes
@@ -47,9 +52,14 @@ Name: "desktopicon"; Description: "Crea un'icona sul desktop"; GroupDescription:
 Type: filesandordirs; Name: "{app}\_internal"
 ; La versione 1.0.0 metteva il collegamento direttamente nel menu Start (ora è nella cartella del programma).
 Type: files; Name: "{autoprograms}\{#AppName}.lnk"
+; Fino alla 1.5 il programma si chiamava "Gare di Mate": eseguibile, collegamenti e cartella del menu Start.
+Type: files; Name: "{app}\{#OldExe}"
+Type: files; Name: "{autodesktop}\{#OldName}.lnk"
+Type: files; Name: "{autoprograms}\{#OldName}.lnk"
+Type: filesandordirs; Name: "{autoprograms}\{#OldName}"
 
 [Files]
-Source: "..\dist\GareDiMate\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Feuerbach\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -57,6 +67,8 @@ Name: "{group}\Disinstalla {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; Regola del firewall della versione 1.5 e precedenti (programma con il nome vecchio).
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#OldName}"""; Flags: runhidden
 ; Regola firewall: solo questo programma, solo porte 8000 (rimando) e 8443 (HTTPS), solo dispositivi della rete locale.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName}"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName}"" dir=in action=allow program=""{app}\{#AppExe}"" protocol=TCP localport=8000,8443 remoteip=localsubnet enable=yes profile=any"; Flags: runhidden; StatusMsg: "Configurazione del firewall..."
@@ -116,7 +128,7 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
-    Procs := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''{#AppExe}''');
+    Procs := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''{#AppExe}'' OR Name = ''{#OldExe}''');
     Result := Procs.Count > 0;
   except
   end;
@@ -126,7 +138,7 @@ procedure CloseApp();
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe} /IM {#OldExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1000);
 end;
 
@@ -141,13 +153,14 @@ begin
     Exit;
   Cmp := CompareVersions(Old, '{#AppVersion}');
   if Cmp < 0 then
-    SuppressibleMsgBox('È installata la versione ' + Old + ' di Gare di Mate: verrà aggiornata alla versione {#AppVersion}.' + #13#10#13#10 +
+    SuppressibleMsgBox('È installata la versione ' + Old + ' di Gare di Mate: verrà aggiornata alla versione {#AppVersion}, ' +
+      'con il nuovo nome Feuerbach.' + #13#10#13#10 +
       'Le gare salvate non verranno toccate.', mbInformation, MB_OK, IDOK)
   else if Cmp = 0 then
-    Result := SuppressibleMsgBox('Gare di Mate {#AppVersion} è già installato.' + #13#10#13#10 +
+    Result := SuppressibleMsgBox('Feuerbach {#AppVersion} è già installato.' + #13#10#13#10 +
       'Reinstallarlo? Le gare salvate non verranno toccate.', mbConfirmation, MB_YESNO, IDYES) = IDYES
   else
-    Result := SuppressibleMsgBox('È già installata una versione più recente di Gare di Mate (' + Old + ').' + #13#10 +
+    Result := SuppressibleMsgBox('È già installata una versione più recente di Feuerbach (' + Old + ').' + #13#10 +
       'Questo programma installerebbe la versione più vecchia {#AppVersion}.' + #13#10#13#10 +
       'Continuare comunque?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
@@ -157,11 +170,11 @@ begin
   Result := '';
   if AppIsRunning() then
   begin
-    if SuppressibleMsgBox('Gare di Mate è aperto e deve essere chiuso per continuare.' + #13#10#13#10 +
+    if SuppressibleMsgBox('Feuerbach è aperto e deve essere chiuso per continuare.' + #13#10#13#10 +
         'Chiuderlo adesso?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
       CloseApp()
     else
-      Result := 'Chiudere Gare di Mate e poi avviare di nuovo l''installazione.';
+      Result := 'Chiudere Feuerbach e poi avviare di nuovo l''installazione.';
   end;
 end;
 
@@ -176,7 +189,7 @@ begin
   if not ExecAsOriginalUser(ExpandConstant('{app}\{#AppExe}'), '--migra', '', SW_HIDE, ewWaitUntilTerminated, Code) then
     Exit;
   if Code = 2 then
-    SuppressibleMsgBox('Le gare salvate sono state create da una versione più recente di Gare di Mate.' + #13#10#13#10 +
+    SuppressibleMsgBox('Le gare salvate sono state create da una versione più recente di Feuerbach.' + #13#10#13#10 +
       'Per usarle, installare la versione più recente del programma.', mbError, MB_OK, IDOK)
   else if Code <> 0 then
     SuppressibleMsgBox('Non è stato possibile adattare le gare salvate alla nuova versione.' + #13#10#13#10 +
@@ -190,7 +203,7 @@ begin
   Result := True;
   if AppIsRunning() then
   begin
-    if SuppressibleMsgBox('Gare di Mate è aperto e deve essere chiuso per disinstallarlo.' + #13#10#13#10 +
+    if SuppressibleMsgBox('Feuerbach è aperto e deve essere chiuso per disinstallarlo.' + #13#10#13#10 +
         'Chiuderlo adesso?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
       CloseApp()
     else

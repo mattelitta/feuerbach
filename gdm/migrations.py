@@ -196,7 +196,7 @@ def run(engine, db_path: Path, create_tables, fai_backup: bool = True) -> str:
 
     if version > SCHEMA_VERSION:
         raise SchemaTooNewError(
-            "Le gare salvate sono state create da una versione più recente di Gare di Mate.\n\n"
+            "Le gare salvate sono state create da una versione più recente di Feuerbach.\n\n"
             "Per usarle, installare la versione più recente del programma."
         )
 
@@ -215,7 +215,7 @@ def run(engine, db_path: Path, create_tables, fai_backup: bool = True) -> str:
         raise MigrationError(
             "Non è stato possibile salvare una copia di sicurezza delle gare prima di aggiornarle, "
             "quindi non sono state modificate.\n\n"
-            "Controllare che ci sia spazio libero sul disco e riaprire Gare di Mate."
+            "Controllare che ci sia spazio libero sul disco e riaprire Feuerbach."
         ) from e
     log.info("Migrazione schema %s -> %s (backup: %s)", version, SCHEMA_VERSION, backup_path)
 

@@ -1,7 +1,7 @@
 """Esegue i test su una copia temporanea del progetto (il gare.db vero non viene toccato).
 
     py tests/run.py              suite rapida (uso quotidiano, meno di un minuto)
-    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti, backup, impaginazione)
+    py tests/run.py --completa   suite completa (prima di una release: crash, --migra, gara di 2 minuti, backup, attacchi, 24 ore di inattività, impaginazione)
     py tests/run.py -v           mostra il dettaglio di ogni controllo
     py tests/run.py -k crash     solo i gruppi il cui nome o file contiene "crash" (anche tra i lenti)
 
@@ -30,7 +30,7 @@ TESTS = [
     ("Migrazioni del database", "tests/test_migrazioni.py", False, True),
     ("Accesso dei dispositivi", "tests/test_accesso.py", True, True),
     ("Account delle gare", "tests/test_account.py", True, True),
-    ("Password dopo 24 ore di inattività", "tests/test_inattivita.py", True, True),
+    ("Password dopo 24 ore di inattività", "tests/test_inattivita.py", True, False),  # solo nella suite completa (~10 s)
     ("Storico consegne", "tests/test_consegne.py", True, True),
     ("Consegne aggiunte dall'Admin", "tests/test_consegna_admin.py", True, True),
     ("Inserimenti non validi", "tests/test_input.py", True, True),
@@ -40,7 +40,7 @@ TESTS = [
     ("Esportazione PDF", "tests/test_pdf.py", True, True),
     ("Dati in Excel e CSV", "tests/test_dati.py", True, True),
     ("Sicurezza in rete", "tests/test_sicurezza.py", True, False),  # solo nella suite completa
-    ("Attacchi simulati", "tests/test_attacchi.py", True, True),
+    ("Attacchi simulati", "tests/test_attacchi.py", True, False),  # solo nella suite completa (~20 s)
     ("Fine automatica allo scadere", "tests/test_fine_auto.py", True, True),
     ("Oscuramento e scadenze", "tests/test_oscuramento.py", True, True),
     ("Pagine admin e inserimento", "tests/test_admin.py", True, True),

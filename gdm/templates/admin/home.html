@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Admin — Gare di Mate{% endblock %}
+{% block title %}Admin — Feuerbach{% endblock %}
 {% block content %}
 <div class="flex items-center justify-between mb-4">
   <h1 class="titolo-pagina">Gestione Gare</h1>
@@ -19,7 +19,7 @@
     <span class="font-mono font-bold text-blue-900 text-base">https://{{ local_ip }}:{{ https_port }}</span>
     <span class="text-xs text-blue-700 basis-full">
       Collegamento cifrato. Alla prima apertura il browser mostra un avviso di sicurezza: è normale
-      (il certificato è creato da Gare di Mate), si accetta una volta per dispositivo.
+      (il certificato è creato da Feuerbach), si accetta una volta per dispositivo.
       {% if impronta %}<br>Per controllare che sia proprio questo computer, l'impronta SHA-256 del certificato
       (nei dettagli del certificato nel browser) deve iniziare con <span class="font-mono font-semibold">{{ impronta[:23] }}</span>.{% endif %}
     </span>

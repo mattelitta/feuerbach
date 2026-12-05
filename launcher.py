@@ -1,4 +1,4 @@
-"""Finestra di avvio di Gare di Mate: avvia il server e mostra come collegarsi."""
+"""Finestra di avvio di Feuerbach: avvia il server e mostra come collegarsi."""
 import logging
 import os
 import socket
@@ -74,7 +74,8 @@ def port_is_free(port: int = PORT) -> bool:
 def our_server_responds() -> bool:
     try:
         with urllib.request.urlopen(f"{LOCAL_URL}/accesso", timeout=2) as r:
-            return "Gare di Mate" in r.read().decode("utf-8", "ignore")
+            pagina = r.read().decode("utf-8", "ignore")
+            return "Feuerbach" in pagina or "Gare di Mate" in pagina  # anche la 1.5 e precedenti
     except Exception:
         return False
 
@@ -88,7 +89,7 @@ class Launcher:
         self.closing = False
         self.fatal_error = None
 
-        root.title("Gare di Mate")
+        root.title("Feuerbach")
         root.resizable(False, False)
         icon = ROOT_DIR / "icon.ico"
         if not icon.exists():  # da sorgente l'icona sta in packaging/
@@ -98,7 +99,8 @@ class Launcher:
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         pad = {"padx": 24}
-        tk.Label(root, text="Gare di Mate", font=(FONT, 22, "bold")).pack(pady=(20, 4), **pad)
+        tk.Label(root, text="Feuerbach", font=(FONT, 22, "bold")).pack(pady=(20, 0), **pad)
+        tk.Label(root, text="Gare di matematica a squadre", fg="#475569").pack(pady=(0, 4), **pad)
 
         self.status = tk.Label(root, text="● Avvio in corso…", font=(FONT, 14, "bold"), fg=ORANGE)
         self.status.pack(pady=(0, 16), **pad)
@@ -126,7 +128,7 @@ class Launcher:
         tk.Label(root, font=(FONT, 11), fg="#555555", justify="center",
                  text="Tenere aperta questa finestra per tutta la gara:\n"
                       "chiudendola il server si ferma.").pack(pady=(16, 8), **pad)
-        tk.Button(root, text="Chiudi Gare di Mate", command=self.on_close, **btn).pack(pady=(0, 8), **pad)
+        tk.Button(root, text="Chiudi Feuerbach", command=self.on_close, **btn).pack(pady=(0, 8), **pad)
         version = app_version()
         tk.Label(root, text=f"Versione {version}" if version else "", font=(FONT, 9),
                  fg="#888888").pack(pady=(0, 10))
@@ -182,7 +184,7 @@ class Launcher:
             return
         if self.thread and not self.thread.is_alive():
             self.set_status("Il server non è attivo", RED)
-            messagebox.showerror("Gare di Mate", self.fatal_error or
+            messagebox.showerror("Feuerbach", self.fatal_error or
                                  "Il server si è fermato per un errore.\n\n"
                                  f"Dettagli nel file:\n{LOG_PATH}")
             return
@@ -198,7 +200,7 @@ class Launcher:
 
     def on_close(self):
         if self.servers is not None and server.started(self.servers):
-            if not messagebox.askyesno("Chiudere Gare di Mate?",
+            if not messagebox.askyesno("Chiudere Feuerbach?",
                                        "Chiudendo, il server si ferma e i dispositivi collegati "
                                        "non riceveranno più aggiornamenti.\n\nChiudere?"):
                 return
@@ -238,13 +240,13 @@ def main():
     if not port_is_free(PORT) or not port_is_free(HTTPS_PORT):
         root.withdraw()
         if our_server_responds():
-            messagebox.showinfo("Gare di Mate", "Gare di Mate è già aperto.\nApro il pannello Admin nel browser.")
+            messagebox.showinfo("Feuerbach", "Feuerbach è già aperto.\nApro il pannello Admin nel browser.")
             webbrowser.open(f"{LOCAL_URL}/admin/")
         else:
-            messagebox.showerror("Gare di Mate",
+            messagebox.showerror("Feuerbach",
                                  f"La porta {PORT} o la {HTTPS_PORT} è usata da un altro programma, "
-                                 "quindi Gare di Mate non può partire.\n\n"
-                                 "Provare a riavviare il computer e poi riaprire Gare di Mate.")
+                                 "quindi Feuerbach non può partire.\n\n"
+                                 "Provare a riavviare il computer e poi riaprire Feuerbach.")
         root.destroy()
         return
     Launcher(root)

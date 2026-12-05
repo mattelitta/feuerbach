@@ -1,5 +1,5 @@
 @echo off
-rem Costruisce l'installer Windows: dist\GareDiMate-Setup-<versione>.exe
+rem Costruisce l'installer Windows: dist\Feuerbach-Setup-<versione>.exe
 rem La versione si legge dal file VERSION: aggiornarlo prima di ogni nuova release.
 setlocal
 cd /d "%~dp0"
@@ -40,12 +40,12 @@ if "%ISCC%"=="" (
 )
 
 echo [1/2] Creazione dell'eseguibile con PyInstaller...
-%PYTHON% -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\GareDiMate.spec
+%PYTHON% -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\Feuerbach.spec
 if errorlevel 1 exit /b 1
 
 echo [2/2] Creazione dell'installer con Inno Setup...
-"%ISCC%" /Q /DAppVersion=%VERSION% packaging\GareDiMate.iss
+"%ISCC%" /Q /DAppVersion=%VERSION% packaging\Feuerbach.iss
 if errorlevel 1 exit /b 1
 
 echo.
-echo Installer pronto: dist\GareDiMate-Setup-%VERSION%.exe
+echo Installer pronto: dist\Feuerbach-Setup-%VERSION%.exe

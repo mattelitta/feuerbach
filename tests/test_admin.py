@@ -114,7 +114,7 @@ viewer = req(f"/display/1/schermo/{disp}")[2]
 check("schermo del display: nessuna modalità scura delle pagine di lavoro",
       viewer and "scuro.css" not in viewer and "gdm-tema" not in viewer)
 check("display: aspetto ufficiale (testata con logo, stato e tempo rimanente, carattere Inter a cifre tabulari)",
-      'class="testata ' in viewer and 'id="hdr-logo" src="/static/favicon.svg"' in viewer and ">Tempo rimanente<" in viewer
+      'class="testata ' in viewer and 'id="hdr-logo" src="/static/logo.svg"' in viewer and ">Tempo rimanente<" in viewer
       and "/static/fonts/inter-latin-var.woff2" in viewer and "tabular-nums" in viewer
       and "font-family:monospace" not in viewer and "font-mono" not in viewer)
 api_t = json.loads(req(f"/display/api/1/schermo/{disp}/stato")[2])
@@ -277,7 +277,7 @@ check("nessuna emoji nelle pagine (amministrazione, regia, inserimento, display)
 home = req("/admin/")[2]
 check("favicon indicata nelle pagine (SVG, PNG, icona per il telefono) e logo nella barra",
       'rel="icon" href="/static/favicon.svg"' in home and "apple-touch-icon" in home
-      and '<img src="/static/logo-chiaro.svg"' in home)
+      and '<img src="/static/favicon.svg"' in home)
 import urllib.request as _ur  # noqa: E402  (l'icona è binaria: niente req(), che decodifica il testo)
 with _ur.urlopen(BASE + "/favicon.ico", timeout=10) as ico:
     check("/favicon.ico servita (per i browser che la chiedono da soli)",

@@ -127,7 +127,7 @@
 <!-- Testata fissa -->
 <header class="testata flex items-center justify-between gap-6 px-6 py-2.5 shrink-0">
   <div class="flex items-center gap-4 min-w-0 flex-1">
-    <img id="hdr-logo" src="{{ comp.logo_url or '/static/favicon.svg' }}" alt=""
+    <img id="hdr-logo" src="{{ comp.logo_url or '/static/logo.svg' }}" alt=""
          class="logo-testata shrink-0{% if comp.logo_url %} logo-ente{% endif %}">
     <div class="min-w-0 flex-1">
       <div class="font-bold text-2xl leading-tight truncate" id="hdr-name">{{ comp.name }}</div>
@@ -190,7 +190,7 @@ async function fetchState() {
 
 function updateHeader() {
   const logo = document.getElementById('hdr-logo');
-  const src = state.logo_url || '/static/favicon.svg';
+  const src = state.logo_url || '/static/logo.svg';
   if (logo.getAttribute('src') !== src) {
     logo.setAttribute('src', src);
     logo.classList.toggle('logo-ente', !!state.logo_url);
@@ -238,7 +238,7 @@ function renderInPlace() {
 // Logo grande delle schermate (prova, messaggio, oscuramento): quello della gara se c'è, altrimenti il nostro.
 function logoGrande(rem, classi = '') {
   const ente = state && state.logo_url;
-  return `<img src="${ente || '/static/favicon.svg'}" alt="" class="logo-grande ${ente ? 'logo-ente' : ''} ${classi}"
+  return `<img src="${ente || '/static/logo.svg'}" alt="" class="logo-grande ${ente ? 'logo-ente' : ''} ${classi}"
                style="height:${rem}rem">`;
 }
 

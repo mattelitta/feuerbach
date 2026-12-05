@@ -461,7 +461,7 @@ async def admin_logo(request: Request, comp_id: int, file: UploadFile = File(...
         return _torna_al_logo(comp_id, errore=str(e))
     comp.logo, comp.logo_type, comp.logo_version = contenuto, tipo, logo.versione(contenuto)
     db.commit()
-    return _torna_al_logo(comp_id, esito="Logo caricato: i display lo mostrano al posto di quello di Gare di Mate.")
+    return _torna_al_logo(comp_id, esito="Logo caricato: i display lo mostrano al posto di quello di Feuerbach.")
 
 
 @router.post("/gara/{comp_id}/logo/elimina")
@@ -474,7 +474,7 @@ async def admin_logo_elimina(request: Request, comp_id: int, db: Session = Depen
         raise HTTPException(status_code=404)
     comp.logo = comp.logo_type = comp.logo_version = None
     db.commit()
-    return _torna_al_logo(comp_id, esito="Logo tolto: i display mostrano di nuovo quello di Gare di Mate.")
+    return _torna_al_logo(comp_id, esito="Logo tolto: i display mostrano di nuovo quello di Feuerbach.")
 
 
 # --- Copy competition ---

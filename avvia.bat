@@ -1,9 +1,9 @@
 @echo off
-title Gare di Mate — Server
+title Feuerbach — Server
 cd /d "%~dp0"
 
 echo ============================================
-echo  Gare di Mate -- Server
+echo  Feuerbach -- Server
 echo ============================================
 echo.
 

@@ -75,7 +75,7 @@ st, h, b = req("/inserimento/1?x=1", base=REMOTE_HTTP)
 check("remoto su HTTP: rimandato all'indirizzo HTTPS, stesso percorso",
       st == 301 and h["location"] == f"{REMOTE}/inserimento/1?x=1")
 check("remoto su HTTP: nessun contenuto e nessun cookie di accesso",
-      "Gare di Mate" not in b and all("gdm-accesso" not in c for c in h.get_all("set-cookie") or []))
+      "Feuerbach" not in b and all("gdm-accesso" not in c for c in h.get_all("set-cookie") or []))
 st, h, _ = req("/inserimento/1/soluzione", {"team_number": "01"}, base=REMOTE_HTTP)
 check("remoto su HTTP: anche gli invii vengono rimandati (307), non eseguiti", st == 307)
 

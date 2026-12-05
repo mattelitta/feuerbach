@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Build: py -m PyInstaller --noconfirm --clean packaging\GareDiMate.spec  (oppure build_installer.bat)
+# Build: py -m PyInstaller --noconfirm --clean packaging\Feuerbach.spec  (oppure build_installer.bat)
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -25,9 +25,9 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="GareDiMate",
+    name="Feuerbach",
     console=False,
     icon=ICON,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="GareDiMate", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="Feuerbach", upx=False)

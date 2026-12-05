@@ -2,7 +2,7 @@
 cd "$(dirname "$0")"
 
 echo "============================================"
-echo " Gare di Mate -- Server"
+echo " Feuerbach -- Server"
 echo "============================================"
 echo
 

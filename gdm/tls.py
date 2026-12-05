@@ -78,8 +78,8 @@ def ensure_certificate() -> tuple[Path, Path]:
     if _needs_new_cert(ips):
         key = _load_or_create_key()
         now = datetime.datetime.now(datetime.timezone.utc)
-        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Gare di Mate"),
-                          x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Gare di Mate (rete locale)")])
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Feuerbach"),
+                          x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Feuerbach (rete locale)")])
         hostname = socket.gethostname()
         alt = [x509.IPAddress(ipaddress.ip_address(ip)) for ip in ips]
         alt += [x509.DNSName("localhost"), x509.DNSName(hostname), x509.DNSName(f"{hostname}.local")]

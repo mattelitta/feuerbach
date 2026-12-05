@@ -65,7 +65,7 @@ async def pagina(request: Request, db: Session = Depends(get_db)):
 @router.get("/esporta-tutto")
 async def esporta_tutto(request: Request):
     _solo_locale(request)
-    nome = f"Gare di Mate - tutte le gare {datetime.now():%Y-%m-%d}.db"
+    nome = f"Feuerbach - tutte le gare {datetime.now():%Y-%m-%d}.db"
     return await _scarica_temporaneo(lambda p: backup.esporta(p, None, tipo="tutte le gare"), nome)
 
 
@@ -106,7 +106,7 @@ async def importa_file(request: Request, file: UploadFile = File(...)):
             while blocco := await file.read(1024 * 1024):
                 letti += len(blocco)
                 if letti > MAX_CARICAMENTO:
-                    return _torna(errore="Il file è troppo grande per essere un backup di Gare di Mate.")
+                    return _torna(errore="Il file è troppo grande per essere un backup di Feuerbach.")
                 await asyncio.to_thread(out.write, blocco)
         if letti == 0:
             return _torna(errore="Scegliere un file da importare.")

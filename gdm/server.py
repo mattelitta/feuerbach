@@ -58,7 +58,7 @@ def stop(servers: list[uvicorn.Server]):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Gare di Mate: server")
+    parser = argparse.ArgumentParser(description="Feuerbach: server")
     parser.add_argument("--http-port", type=int, default=HTTP_PORT)
     parser.add_argument("--https-port", type=int, default=HTTPS_PORT)
     args = parser.parse_args()

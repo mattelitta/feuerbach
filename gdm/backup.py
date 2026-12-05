@@ -392,7 +392,7 @@ def _controlla_e_aggiorna(p: Path):
     from gdm import migrations
     with open(p, "rb") as f:
         if f.read(16) != b"SQLite format 3\x00":
-            raise ErroreImportazione("Il file non è un backup di Gare di Mate (non è un database).")
+            raise ErroreImportazione("Il file non è un backup di Feuerbach (non è un database).")
     try:
         conn = sqlite3.connect(p)
         try:
@@ -403,17 +403,17 @@ def _controlla_e_aggiorna(p: Path):
         finally:
             conn.close()
     except sqlite3.DatabaseError:
-        raise ErroreImportazione("Il file è danneggiato o non è un backup di Gare di Mate.")
+        raise ErroreImportazione("Il file è danneggiato o non è un backup di Feuerbach.")
     if ok != "ok":
         raise ErroreImportazione("Il file è danneggiato: non si può importare.")
     if estranei:
         log.warning("File da importare rifiutato: contiene %s", estranei)
-        raise ErroreImportazione(f"Il file non è un backup di Gare di Mate: contiene {estranei}, che il programma "
+        raise ErroreImportazione(f"Il file non è un backup di Feuerbach: contiene {estranei}, che il programma "
                                  "non crea mai. Non è stato importato.")
     if not ha_gare:
-        raise ErroreImportazione("Il file non contiene gare di Gare di Mate.")
+        raise ErroreImportazione("Il file non contiene gare di Feuerbach.")
     if versione > migrations.SCHEMA_VERSION:
-        raise ErroreImportazione("Il file è stato creato da una versione più recente di Gare di Mate: "
+        raise ErroreImportazione("Il file è stato creato da una versione più recente di Feuerbach: "
                                  "per importarlo bisogna prima aggiornare il programma.")
     if versione < migrations.SCHEMA_VERSION:
         from sqlalchemy import create_engine
