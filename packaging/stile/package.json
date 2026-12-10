@@ -1,5 +1,5 @@
 {
-  "name": "gare-di-mate-stile",
+  "name": "feuerbach-stile",
   "private": true,
   "description": "Compila lo stile Tailwind delle pagine (gdm/static/css/tailwind.css). Solo per lo sviluppo.",
   "scripts": {
