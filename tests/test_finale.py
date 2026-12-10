@@ -85,6 +85,41 @@ check("ricalcolo: la classifica finale ora include le consegne in ritardo, rivel
 req("/regia/1/rivela-indietro", {})
 check("'Annulla ultima' con nulla di rivelato resta a 0", admin_stato()["revealed_positions"] == 0)
 
+# posizioni da rivelare una alla volta: le altre compaiono insieme al primo clic (3 squadre in gara)
+def rivelate():
+    return admin_stato()["revealed_positions"]
+
+
+db("UPDATE competitions SET final_reveal_count=1 WHERE id=1")
+r = req("/regia/1")[2]
+check("una alla volta solo la prima: il tasto scopre insieme la 2ª e la 3ª",
+      "Rivela le posizioni dalla 2ª alla 3ª" in r and "compaiono insieme, le altre una alla volta" in r)
+req("/regia/1/rivela", {})
+check("primo clic: 2 posizioni insieme, anche sui display", rivelate() == 2 and finale_display()["revealed_positions"] == 2)
+check("poi una alla volta", "Rivela prossima posizione" in req("/regia/1")[2])
+req("/regia/1/rivela", {})
+check("secondo clic: la prima", rivelate() == 3)
+check("tutto rivelato: tasto disattivato", re.search(r"btn-primario\" disabled>\s*Rivela prossima posizione", req("/regia/1")[2]) is not None)
+req("/regia/1/rivela", {})
+check("un altro clic non va oltre le squadre in gara", rivelate() == 3)
+req("/regia/1/rivela-indietro", {})
+check("'Annulla ultima' nasconde la prima", rivelate() == 2)
+req("/regia/1/rivela-indietro", {})
+check("'Annulla ultima' di nuovo nasconde insieme quelle scoperte insieme", rivelate() == 0)
+
+db("UPDATE competitions SET final_reveal_count=0 WHERE id=1")
+check("0: il tasto scopre tutta la classifica", "Rivela tutta la classifica" in req("/regia/1")[2]
+      and "La classifica compare tutta insieme" in req("/regia/1")[2])
+req("/regia/1/rivela", {})
+check("0: un clic mostra tutta la classifica", rivelate() == 3)
+req("/regia/1/rivela-indietro", {})
+check("0: 'Annulla ultima' la nasconde tutta", rivelate() == 0)
+db("UPDATE competitions SET final_reveal_count=-5 WHERE id=1")  # come da un backup preparato apposta
+req("/regia/1/rivela", {})
+check("valore negativo nel database: trattato come 0", rivelate() == 3)
+req("/regia/1/rivela-reset", {})
+db("UPDATE competitions SET final_reveal_count=3 WHERE id=1")
+
 # gara archiviata: niente soluzioni, jolly, assegnazione automatica, modifica ed eliminazione
 st, h, _ = req("/admin/gara/1/archivio", {"archiviata": "1"})
 check("archiviata a mano, con esito", msg(h["location"], "esito").startswith("Gara archiviata")

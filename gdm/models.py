@@ -152,6 +152,13 @@ class Competition(Base):
     def elapsed_minutes(self) -> float:
         return self.elapsed_seconds() / 60.0
 
+    def rivelate_insieme(self, in_gara: int) -> int:
+        """Quante posizioni, dal fondo, la regia scopre tutte insieme al primo "Rivela": tutte tranne le prime
+        final_reveal_count, che si scoprono una alla volta. Con final_reveal_count = 0 la classifica compare
+        tutta insieme; con un valore pari o superiore alle squadre in gara si scopre tutto una alla volta."""
+        una_alla_volta = 3 if self.final_reveal_count is None else max(0, self.final_reveal_count)
+        return max(0, in_gara - una_alla_volta)
+
     def jolly_public(self) -> bool:
         """I jolly (e il loro raddoppio dei punti) sono visibili nei display?"""
         return (self.jolly_reveal != "deadline" or self.status == "ended"

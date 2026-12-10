@@ -498,7 +498,7 @@
       <span class="text-gray-500">Minuto soglia</span><span>{{ comp.threshold_minute }} min</span>
       <span class="text-gray-500">Minuto oscuramento</span><span>{{ comp.blackout_minute }} min</span>
       <span class="text-gray-500">Qualificazione</span><span>{% if comp.num_qualified %}Si qualificano le prime {{ comp.num_qualified }}{% else %}No{% endif %}</span>
-      <span class="text-gray-500">Posizioni finale</span><span>{{ comp.final_reveal_count }}</span>
+      <span class="text-gray-500">Rivelazione finale</span><span>{% if comp.final_reveal_count %}Le prime {{ comp.final_reveal_count }} una alla volta{% else %}Tutta insieme{% endif %}</span>
       <span class="text-gray-500">Storico per le squadre</span><span>{{ 'Visibile' if comp.team_history_visible else 'Non visibile' }}</span>
       <span class="text-gray-500">Bonus 1ª consegna</span><span>{{ comp.first_delivery_bonuses|join(', ') }}</span>
       <span class="text-gray-500">Bonus full</span><span>{{ comp.full_bonuses|join(', ') }}</span>    </div>

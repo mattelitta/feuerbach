@@ -155,7 +155,7 @@
 const API_URL = {{ api_url|tojson }};
 let lastView = null;
 let state = null;
-let lastRevealedPositions = 0;
+let lastRevealedPositions = null;  // null: primo disegno, senza animazione
 
 function fmtTime(secs) {
   if (secs == null || secs < 0) secs = 0;
@@ -634,8 +634,9 @@ function renderFinalRanking() {
   const nq = state.num_qualified;
   const revealedFrom = total - revealed;
 
-  // Traccia la posizione appena rivelata per animarla
-  const justRevealedIdx = (revealed > lastRevealedPositions) ? revealedFrom : -1;
+  // Posizioni appena rivelate (una, o tutte quelle scoperte insieme) da animare: indici [revealedFrom, primaGiaVista)
+  const primaGiaVista = lastRevealedPositions !== null && revealed > lastRevealedPositions
+    ? total - lastRevealedPositions : revealedFrom;
   lastRevealedPositions = revealed;
 
   let html = `<div class="h-full overflow-y-auto px-8 py-4">
@@ -646,7 +647,7 @@ function renderFinalRanking() {
   for (let i = 0; i < total; i++) {
     const t = nonGuests[i];
     const pos = i + 1;
-    const isJustRevealed = (i === justRevealedIdx);
+    const isJustRevealed = i >= revealedFrom && i < primaGiaVista;
 
     if (i < revealedFrom) {
       // Placeholder non ancora rivelato

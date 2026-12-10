@@ -273,7 +273,7 @@ async def admin_crea(
         threshold_minute=threshold_minute,
         blackout_minute=blackout_minute,
         num_qualified=_qualificate(qualificazione, num_qualified),
-        final_reveal_count=final_reveal_count,
+        final_reveal_count=max(0, final_reveal_count),
         display_theme=display_theme if display_theme in ('dark', 'light') else 'dark',
         jolly_reveal=jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate',
         team_history_visible=bool(storico_squadre),
@@ -372,7 +372,7 @@ async def admin_modifica(
     comp.threshold_minute = threshold_minute
     comp.blackout_minute = blackout_minute
     comp.num_qualified = _qualificate(qualificazione, num_qualified)
-    comp.final_reveal_count = final_reveal_count
+    comp.final_reveal_count = max(0, final_reveal_count)
     comp.display_theme = display_theme if display_theme in ('dark', 'light') else 'dark'
     comp.jolly_reveal = jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate'
     comp.team_history_visible = bool(storico_squadre)

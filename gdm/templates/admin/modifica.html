@@ -138,8 +138,9 @@
               <p x-show="!qualificazione" class="text-xs text-gray-500">Nessuna linea delle qualificate in classifica.</p>
             </div>
             <div>
-              <label class="block text-sm font-medium mb-1">Posizioni da rivelare</label>
-              <input name="final_reveal_count" type="number" value="{{ comp.final_reveal_count }}" min="1" required class="w-full border rounded px-3 py-2">
+              <label class="block text-sm font-medium mb-1">Posizioni da rivelare una alla volta</label>
+              <input name="final_reveal_count" type="number" value="{{ comp.final_reveal_count }}" min="0" required class="w-full border rounded px-3 py-2">
+              <p class="text-xs text-gray-500 mt-1">Le prime posizioni della classifica finale, che la regia scopre una alla volta; le altre compaiono tutte insieme al primo clic. 0 = tutta la classifica insieme.</p>
             </div>
             <div class="col-span-2">
               <label class="flex items-start gap-2 text-sm cursor-pointer select-none">

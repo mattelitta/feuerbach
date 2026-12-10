@@ -239,7 +239,7 @@ lunga, diversa da quella del Wi-Fi, comunicata solo a chi inserisce.
    l'**Inserimento** può continuare per consegne in ritardo, registrate alla fine della gara
 9. L'**Admin** calcola la classifica finale (si può ricalcolare quante volte serve, per esempio dopo
    consegne in ritardo)
-10. La **Regia** rivela le posizioni una alla volta dal basso verso l'alto
+10. La **Regia** rivela la classifica dal basso verso l'alto: le ultime posizioni tutte insieme al primo clic, le prime (quante lo dice il parametro) una alla volta
 11. 24 ore dopo la fine la gara si **archivia** da sola (l'Admin può archiviarla prima o de-archiviarla):
     è in sola lettura (niente inserimenti né modifiche a parametri, squadre, problemi, bonus e classifica
     finale), non compare negli elenchi di inseritori, display e regia e nella home Admin
@@ -262,7 +262,7 @@ lunga, diversa da quella del Wi-Fi, comunicata solo a chi inserisce.
 | `minuto_soglia` | Dopo questo minuto i valori si congelano (`≤ durata`) |
 | `minuto_oscuramento` | Dopo questo minuto la classifica è nascosta al pubblico (`≤ durata`) |
 | `gara a qualificazione` | Interruttore: se attivo si indica quante squadre si qualificano (linea separatrice in classifica); se spento nessuna linea |
-| `posizioni_finale` | Posizioni rivelate una alla volta nella classifica finale |
+| `posizioni_finale` | Prime posizioni della classifica finale rivelate una alla volta; le altre compaiono insieme al primo clic. 0 = tutta la classifica insieme |
 | `tema_display` | Chiaro (default, adatto alla proiezione) o scuro |
 
 ## Display — viste disponibili

@@ -254,7 +254,10 @@ async def regia_rivela(request: Request, comp_id: int, db: Session = Depends(get
     if not comp:
         raise HTTPException(status_code=404)
     num_teams = len([t for t in comp.final_ranking or [] if not t["is_guest"]])
-    if comp.revealed_positions < num_teams:
+    insieme = comp.rivelate_insieme(num_teams)
+    if comp.revealed_positions < insieme:  # le posizioni basse compaiono tutte insieme
+        comp.revealed_positions = insieme
+    elif comp.revealed_positions < num_teams:  # le prime una alla volta
         comp.revealed_positions += 1
     db.commit()
     return RedirectResponse(f"/regia/{comp_id}", status_code=303)
@@ -262,11 +265,15 @@ async def regia_rivela(request: Request, comp_id: int, db: Session = Depends(get
 
 @router.post("/{comp_id}/rivela-indietro")
 async def regia_rivela_indietro(request: Request, comp_id: int, db: Session = Depends(get_db)):
-    """Annulla l'ultima posizione rivelata (la nasconde di nuovo)."""
+    """Annulla l'ultimo "Rivela": nasconde di nuovo l'ultima posizione, oppure tutte quelle scoperte insieme."""
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
-    comp.revealed_positions = max(0, comp.revealed_positions - 1)
+    num_teams = len([t for t in comp.final_ranking or [] if not t["is_guest"]])
+    if comp.revealed_positions > comp.rivelate_insieme(num_teams):
+        comp.revealed_positions -= 1
+    else:
+        comp.revealed_positions = 0
     db.commit()
     return RedirectResponse(f"/regia/{comp_id}", status_code=303)
 
