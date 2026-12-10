@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Versione per le dimensioni piccole (favicon, barra superiore): senza i nove punti.
+  <!-- Favicon e logo della barra superiore.
        Triangolo con la circonferenza di Feuerbach (dei nove punti). Generato da packaging/make_icon.py. -->
   <rect x="3" y="3" width="94" height="94" rx="20" fill="#1d4ed8"/>
   <polygon points="9.3,70.02 90.7,79.92 26.46,20.08" fill="none" stroke="#fff" stroke-width="6.5" stroke-linejoin="round"/>

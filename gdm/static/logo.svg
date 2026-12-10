@@ -1,16 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Versione completa, per le dimensioni grandi (display).
+  <!-- Logo predefinito dei display.
        Triangolo con la circonferenza di Feuerbach (dei nove punti). Generato da packaging/make_icon.py. -->
   <rect x="3" y="3" width="94" height="94" rx="20" fill="#1d4ed8"/>
-  <polygon points="13,68.2 87,77.2 28.6,22.8" fill="none" stroke="#fff" stroke-width="4.2" stroke-linejoin="round"/>
-  <circle cx="38.3" cy="55.99" r="20.4" fill="none" stroke="#fff" stroke-width="3.4"/>
-  <circle cx="50" cy="72.7" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="57.8" cy="50" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="20.8" cy="45.5" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="42.89" cy="36.11" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="18.05" cy="53.51" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="22.93" cy="69.41" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="18.8" cy="61.98" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="55.8" cy="66.48" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
-  <circle cx="26.6" cy="39.28" r="4.4" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"/>
+  <polygon points="9.3,70.02 90.7,79.92 26.46,20.08" fill="none" stroke="#fff" stroke-width="6.5" stroke-linejoin="round"/>
+  <circle cx="37.13" cy="56.59" r="22.44" fill="none" stroke="#fff" stroke-width="5.5"/>
 </svg>

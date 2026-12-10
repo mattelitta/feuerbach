@@ -6,18 +6,18 @@ medi dei lati, i piedi delle altezze e i punti medi dei segmenti tra l'ortocentr
 quella inscritta: su ogni lato la distanza tra punto medio e piede dell'altezza, divisa per il diametro, vale
 |sin(B - C)|. Con un angolo più vicino a 90° tre dei nove punti si ammasserebbero vicino a un vertice.
 
-Due disegni, entrambi bianchi su quadrato blu arrotondato:
-- COMPLETO: con i nove punti, che hanno un bordo blu per staccarsi dalle linee. Per le dimensioni grandi.
-- PICCOLO: solo triangolo e circonferenza, più spessi e un po' ingranditi: sotto i 64 px i nove punti diventano
-  una macchia di trattini.
+Disegno (LOGO): triangolo e circonferenza bianchi su quadrato blu arrotondato, senza i nove punti (dalla 1.5.2:
+piccoli diventavano una macchia di trattini, e si è preferito un logo solo, uguale a ogni dimensione). Il codice
+sa ancora disegnare i punti: basta dare a `punto` e `bordo` un valore diverso da 0 (per esempio 4.4 e 2.2, con
+lato 4.2, cerchio 3.4 e scala 1.0, come nella 1.5.1).
 
 File generati:
-- packaging/icon.ico                      icona dell'exe e dell'installer: 256 px completo, 48/32/16 px piccolo
+- packaging/icon.ico                      icona dell'exe e dell'installer (256, 48, 32, 16 px)
 - gdm/static/favicon.ico                  copia di icon.ico, per GET /favicon.ico
-- gdm/static/favicon.svg                  PICCOLO: favicon e logo della barra superiore
-- gdm/static/favicon-32.png               PICCOLO
-- gdm/static/logo.svg                     COMPLETO: logo predefinito dei display
-- gdm/static/apple-touch-icon.png         COMPLETO, 180 px (schermata Home del telefono)
+- gdm/static/favicon.svg                  favicon e logo della barra superiore
+- gdm/static/favicon-32.png
+- gdm/static/logo.svg                     logo predefinito dei display (stesso disegno di favicon.svg)
+- gdm/static/apple-touch-icon.png         180 px, schermata Home del telefono
 """
 import math
 import struct
@@ -34,8 +34,7 @@ QUADRATO = (3, 20)         # margine e raggio degli angoli del quadrato di sfond
 
 # lato e cerchio: spessori; punto e bordo: raggio dei nove punti e bordo blu (0 = niente punti);
 # scala: ingrandimento attorno al centro del disegno
-COMPLETO = dict(lato=4.2, cerchio=3.4, punto=4.4, bordo=2.2, scala=1.0)
-PICCOLO = dict(lato=6.5, cerchio=5.5, punto=0, bordo=0, scala=1.1)
+LOGO = dict(lato=6.5, cerchio=5.5, punto=0, bordo=0, scala=1.1)
 
 
 def geometria(A, B, C):
@@ -181,15 +180,14 @@ def ico(images):
 if __name__ == "__main__":
     packaging = Path(__file__).parent
     static = packaging.parent / "gdm" / "static"
-    icona = ico([(256, render(256, COMPLETO))] + [(s, render(s, PICCOLO)) for s in (48, 32, 16)])
+    icona = ico([(s, render(s, LOGO)) for s in (256, 48, 32, 16)])
     file = {
         packaging / "icon.ico": icona,
         static / "favicon.ico": icona,
-        static / "favicon.svg": svg(PICCOLO, "Versione per le dimensioni piccole (favicon, barra superiore): "
-                                             "senza i nove punti.").encode(),
-        static / "favicon-32.png": render(32, PICCOLO),
-        static / "logo.svg": svg(COMPLETO, "Versione completa, per le dimensioni grandi (display).").encode(),
-        static / "apple-touch-icon.png": render(180, COMPLETO),
+        static / "favicon.svg": svg(LOGO, "Favicon e logo della barra superiore.").encode(),
+        static / "favicon-32.png": render(32, LOGO),
+        static / "logo.svg": svg(LOGO, "Logo predefinito dei display.").encode(),
+        static / "apple-touch-icon.png": render(180, LOGO),
     }
     for percorso, dati in file.items():
         percorso.write_bytes(dati)
