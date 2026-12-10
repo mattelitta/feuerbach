@@ -1,4 +1,4 @@
-<img src="gdm/static/logo.svg" alt="" width="96" align="right">
+<img src="gdm/static/logo.svg" alt="Logo di Feuerbach" width="80">
 
 # Feuerbach
 
@@ -6,8 +6,8 @@
 telefoni, classifica in tempo reale sui display, regia della sala e classifica finale rivelata posizione per
 posizione. Funziona senza internet.
 
-Fino alla versione 1.5 si chiamava *Gare di Mate*. Il nome e il logo vengono dalla circonferenza di Feuerbach
-di un triangolo, quella che passa per nove suoi punti notevoli.
+Il nome e il logo vengono dalla circonferenza di Feuerbach di un triangolo, quella che passa per nove suoi
+punti notevoli.
 
 **Istruzioni complete: [ISTRUZIONI.md](ISTRUZIONI.md).**
 
@@ -36,7 +36,7 @@ di un triangolo, quella che passa per nove suoi punti notevoli.
    dispositivi e apre il pannello Admin.
 3. Tenere aperta la finestra per tutta la gara.
 
-Per aggiornare si esegue il nuovo installer sopra quello vecchio (anche sopra Gare di Mate): le gare restano.
+Per aggiornare si esegue il nuovo installer sopra quello vecchio: le gare restano.
 I dati sono in `Documenti\Gare di Mate`.
 
 ## Una gara in breve

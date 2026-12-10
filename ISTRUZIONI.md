@@ -60,19 +60,17 @@ dispositivi della rete locale.
 
 ### Dove sono i dati
 
-Tutto (gare, backup, certificato HTTPS, file di log) è in `Documenti\Gare di Mate`. La cartella ha tenuto il
-nome che il programma aveva fino alla versione 1.5. Disinstallando il programma i dati restano.
+Tutto (gare, backup, certificato HTTPS, file di log) è in `Documenti\Gare di Mate`.
+Disinstallando il programma i dati restano.
 
 ### Aggiornare
 
-Scaricare il nuovo installer ed eseguirlo sopra la versione installata, anche se si chiama ancora Gare di Mate:
+Scaricare il nuovo installer ed eseguirlo sopra la versione installata:
 
 - riconosce la versione installata (scritta in basso nella finestra di avvio) e la aggiorna;
 - se il programma è aperto propone di chiuderlo;
 - se la nuova versione cambia la struttura del database, adatta le gare già durante l'installazione, dopo
-  averne salvato una copia (`gare-backup-….db` in `Documenti\Gare di Mate\backup\aggiornamenti`);
-- aggiornando da Gare di Mate toglie il vecchio eseguibile, i vecchi collegamenti e la vecchia regola del
-  firewall.
+  averne salvato una copia (`gare-backup-….db` in `Documenti\Gare di Mate\backup\aggiornamenti`).
 
 Dopo l'aggiornamento conviene ricaricare una volta le pagine già aperte su tablet e display.
 
