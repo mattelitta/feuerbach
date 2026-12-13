@@ -39,11 +39,15 @@ if "%ISCC%"=="" (
     exit /b 1
 )
 
-echo [1/2] Creazione dell'eseguibile con PyInstaller...
+echo [1/3] Creazione dell'eseguibile con PyInstaller...
 %PYTHON% -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\Feuerbach.spec
 if errorlevel 1 exit /b 1
 
-echo [2/2] Creazione dell'installer con Inno Setup...
+echo [2/3] Licenze dei componenti inclusi (LICENZE-TERZE-PARTI.txt)...
+%PYTHON% packaging\licenze.py
+if errorlevel 1 exit /b 1
+
+echo [3/3] Creazione dell'installer con Inno Setup...
 "%ISCC%" /Q /DAppVersion=%VERSION% packaging\Feuerbach.iss
 if errorlevel 1 exit /b 1
 

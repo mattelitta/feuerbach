@@ -61,3 +61,14 @@ python tests/run.py --completa   # suite completa, prima di una versione
 ```
 
 Struttura del progetto, test, stile, logo e creazione dell'installer: [Per chi sviluppa](ISTRUZIONI.md#12-per-chi-sviluppa).
+
+## Licenza
+
+Copyright © 2026 mattelitta.
+
+Feuerbach è software libero: si può usare, ridistribuire e modificare secondo i termini della
+**GNU General Public License, versione 3 o (a scelta) una successiva** ([LICENSE](LICENSE)).
+Chi distribuisce una versione modificata deve renderne disponibile il codice con la stessa licenza. Il programma è distribuito senza alcuna garanzia.
+
+I componenti di altri autori inclusi nell'installer (librerie Python, Alpine.js, Tailwind CSS, il carattere
+Inter) hanno le loro licenze, raccolte in [LICENZE-TERZE-PARTI.txt](LICENZE-TERZE-PARTI.txt).

@@ -60,6 +60,9 @@ Type: filesandordirs; Name: "{autoprograms}\{#OldName}"
 
 [Files]
 Source: "..\dist\Feuerbach\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Licenza del programma (GPL-3.0) e dei componenti di altri autori inclusi
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\LICENZE-TERZE-PARTI.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

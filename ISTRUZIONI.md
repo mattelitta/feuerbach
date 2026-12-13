@@ -17,6 +17,7 @@ dei dispositivi, svolgimento, fine gara. Il [README](README.md) ne è il riassun
 10. [Sicurezza](#10-sicurezza)
 11. [Problemi frequenti](#11-problemi-frequenti)
 12. [Per chi sviluppa](#12-per-chi-sviluppa)
+13. [Licenza](#13-licenza)
 
 ---
 
@@ -514,5 +515,21 @@ Serve Windows con Python, PyInstaller (`py -m pip install pyinstaller`) e Inno S
 
 1. Eseguire la suite completa: `python tests/run.py --completa`.
 2. Aggiornare il numero nel file `VERSION`.
-3. Eseguire `build_installer.bat`.
-4. Pubblicare `dist\Feuerbach-Setup-<versione>.exe` come nuova release su GitHub.
+3. Eseguire `build_installer.bat`: crea l'eseguibile, rigenera `LICENZE-TERZE-PARTI.txt` (licenze delle
+   librerie effettivamente incluse, con `packaging/licenze.py`) e crea l'installer, che installa anche
+   `LICENSE.txt` e `LICENZE-TERZE-PARTI.txt` nella cartella del programma.
+4. Se `LICENZE-TERZE-PARTI.txt` è cambiato (librerie aggiornate), committarlo.
+5. Pubblicare `dist\Feuerbach-Setup-<versione>.exe` come nuova release su GitHub.
+
+---
+
+## 13. Licenza
+
+Copyright © 2026 mattelitta.
+
+Feuerbach è software libero: si può usare, ridistribuire e modificare secondo i termini della
+**GNU General Public License, versione 3 o (a scelta) una successiva** ([LICENSE](LICENSE)).
+Chi distribuisce una versione modificata deve renderne disponibile il codice con la stessa licenza. Il programma è distribuito senza alcuna garanzia.
+
+I componenti di altri autori inclusi nell'installer (librerie Python, Alpine.js, Tailwind CSS, il carattere
+Inter) hanno le loro licenze, raccolte in [LICENZE-TERZE-PARTI.txt](LICENZE-TERZE-PARTI.txt).
