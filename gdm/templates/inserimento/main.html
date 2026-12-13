@@ -38,24 +38,25 @@
   {# Sotto i 640 px una griglia 2×2 (stato | fine gara, poi le scadenze) con le voci allineate in colonna e
      l'etichetta sopra il tempo, così ogni voce sta nella sua metà anche su un telefono; da 640 px in su
      una riga: stato e fine gara a sinistra, le scadenze distribuite nel resto, etichetta accanto al tempo.
-     Il -ml-2 dei tempi annulla il ml-2 della prima parte quando sono sotto l'etichetta. #}
+     Il -ml-2 dei tempi annulla il ml-2 della prima parte quando sono sotto l'etichetta.
+     Su telefono, con etichetta e tempo su due righe, ogni voce è centrata nella sua metà. #}
   <div class="md:col-span-2 bg-white rounded-lg border px-3 py-2 grid grid-cols-2 items-start gap-x-2 gap-y-1
  sm:flex sm:flex-wrap sm:items-center sm:gap-x-4">
-    <div class="voce-stato flex flex-col items-start sm:flex-row sm:items-center sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg">
+    <div class="voce-stato flex flex-col items-center text-center sm:text-left sm:flex-row sm:items-center sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg">
       <span class="text-sm text-gray-500">Stato</span>
-      <div class="flex flex-wrap items-center gap-y-1 -ml-2 sm:ml-0">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-y-1 -ml-2 sm:ml-0">
         <span class="ml-2 px-2.5 py-0.5 rounded-full text-sm font-semibold" :class="classeStato()" x-text="etichettaStato()"></span>
         <span x-show="locked" x-cloak class="ml-2 px-2.5 py-0.5 rounded-full text-sm font-semibold bg-red-100 text-red-800">
           Gara archiviata
         </span>
       </div>
     </div>
-    <div class="voce-stato flex items-center sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg" :class="classeFase(evidenza(durata))">
-      <div class="flex flex-col sm:flex-row sm:items-baseline">
+    <div class="voce-stato flex items-center justify-center sm:justify-start sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg" :class="classeFase(evidenza(durata))">
+      <div class="flex flex-col items-center text-center sm:text-left sm:flex-row sm:items-baseline">
         <span class="text-sm whitespace-nowrap" :class="evidenza(durata) ? '' : 'text-gray-500'">Fine gara</span>
         {# Le parti ("tra", il tempo, "dalla partenza"…) stanno insieme ma su telefono possono andare a capo;
            ogni parte e il tempo restano interi. Lo spazio fra le parti è il gap, così a capo non c'è rientro. #}
-        <div class="flex flex-wrap sm:flex-nowrap items-baseline gap-x-2 sm:ml-2">
+        <div class="flex flex-wrap sm:flex-nowrap items-baseline justify-center sm:justify-start gap-x-2 sm:ml-2">
           <template x-for="(parte, i) in fine()" :key="i">
             <span x-show="parte" x-text="parte" class="whitespace-nowrap"
                   :class="i === 1 ? 'tabular-nums text-2xl font-bold' : 'text-sm'"></span>
@@ -67,12 +68,12 @@
     <div class="contents sm:flex sm:flex-1 sm:flex-wrap sm:items-center sm:justify-evenly sm:gap-x-4 sm:gap-y-1">
       <template x-for="s in scadenze()" :key="s.chiave">
         {# Su telefono l'etichetta può andare a capo (testo ingrandito dal sistema), il tempo mai. #}
-        <div class="voce-stato flex items-center sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg sm:whitespace-nowrap"
+        <div class="voce-stato flex items-center justify-center sm:justify-start sm:h-11 px-2 sm:px-3 py-1 sm:py-0 rounded-lg sm:whitespace-nowrap"
              :class="classeFase(s.evid)">
-          <div class="flex flex-col sm:flex-row sm:items-baseline">
+          <div class="flex flex-col items-center text-center sm:text-left sm:flex-row sm:items-baseline">
             <span class="text-sm" x-text="s.etichetta"
                   :class="s.evid ? '' : 'text-gray-500'"></span>
-            <div class="flex flex-wrap sm:flex-nowrap items-baseline gap-x-2 sm:ml-2">
+            <div class="flex flex-wrap sm:flex-nowrap items-baseline justify-center sm:justify-start gap-x-2 sm:ml-2">
               <template x-for="(parte, i) in s.parti" :key="i">
                 <span x-show="parte" x-text="parte" class="whitespace-nowrap"
                       :class="i === 1 ? 'tabular-nums text-2xl font-bold' : 'text-sm'"></span>
@@ -95,6 +96,42 @@
     <span class="font-semibold">La gara è archiviata: non si accettano più inserimenti.</span>
     Non si possono registrare né modificare jolly e soluzioni, a meno che l'Admin non la de-archivi.
   </div>
+
+  <!-- Inserimento Soluzione (prima del jolly: è l'inserimento più frequente) -->
+  <div class="bg-white rounded-lg border p-5">
+    <h2 class="font-semibold text-lg mb-4">Soluzione</h2>
+    <form @submit.prevent="apriConferma($event)" class="space-y-3" novalidate>
+      <div>
+        <label class="block text-sm font-medium mb-1">ID Squadra</label>
+        <input x-ref="s_squadra" x-model="squadra" @input="errSol = ''" name="team_number" type="text"
+               {% if squadra_fissa %}readonly tabindex="-1" aria-readonly="true"{% endif %}
+               inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
+               :class="campoSol === 'squadra' ? 'border-red-500 bg-red-50' : ''"
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">ID Problema</label>
+        <input x-ref="s_problema" x-model="problema" @input="errSol = ''" name="problem_number" type="text"
+               inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
+               :class="campoSol === 'problema' ? 'border-red-500 bg-red-50' : ''"
+               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Risposta</label>
+        <input x-ref="s_risposta" x-model="risposta" @input="errSol = ''" name="answer" type="text"
+               inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="autoAvanza(this)"
+               :class="campoSol === 'risposta' ? 'border-red-500 bg-red-50' : ''"
+               class="w-full border-2 rounded-lg px-4 py-3 text-3xl tabular-nums text-center tracking-widest focus:border-green-500 outline-none">
+      </div>
+      <p x-show="errSol" x-cloak x-text="errSol"
+         class="bg-red-50 border border-red-300 text-red-700 rounded-lg px-3 py-2 text-sm font-medium"></p>
+      <button type="submit" :disabled="!puoInviare" {% if not started or comp.insertions_locked %}disabled{% endif %}
+              class="btn btn-primario btn-lg w-full">
+        Consegna
+      </button>
+    </form>
+  </div>
+
 
   <!-- Inserimento Jolly -->
   <div class="bg-white rounded-lg border p-5">
@@ -165,41 +202,6 @@
         </template>
       </div>
     </div>
-  </div>
-
-  <!-- Inserimento Soluzione -->
-  <div class="bg-white rounded-lg border p-5">
-    <h2 class="font-semibold text-lg mb-4">Soluzione</h2>
-    <form @submit.prevent="apriConferma($event)" class="space-y-3" novalidate>
-      <div>
-        <label class="block text-sm font-medium mb-1">ID Squadra</label>
-        <input x-ref="s_squadra" x-model="squadra" @input="errSol = ''" name="team_number" type="text"
-               {% if squadra_fissa %}readonly tabindex="-1" aria-readonly="true"{% endif %}
-               inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
-               :class="campoSol === 'squadra' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">ID Problema</label>
-        <input x-ref="s_problema" x-model="problema" @input="errSol = ''" name="problem_number" type="text"
-               inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="01" oninput="autoAvanza(this)"
-               :class="campoSol === 'problema' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-2xl tabular-nums text-center tracking-widest focus:border-blue-500 outline-none">
-      </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Risposta</label>
-        <input x-ref="s_risposta" x-model="risposta" @input="errSol = ''" name="answer" type="text"
-               inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="autoAvanza(this)"
-               :class="campoSol === 'risposta' ? 'border-red-500 bg-red-50' : ''"
-               class="w-full border-2 rounded-lg px-4 py-3 text-3xl tabular-nums text-center tracking-widest focus:border-green-500 outline-none">
-      </div>
-      <p x-show="errSol" x-cloak x-text="errSol"
-         class="bg-red-50 border border-red-300 text-red-700 rounded-lg px-3 py-2 text-sm font-medium"></p>
-      <button type="submit" :disabled="!puoInviare" {% if not started or comp.insertions_locked %}disabled{% endif %}
-              class="btn btn-primario btn-lg w-full">
-        Consegna
-      </button>
-    </form>
   </div>
 
   <!-- Modale di conferma consegna -->
@@ -364,12 +366,15 @@ function consegna() {
     get avviata() { return this.stato !== 'created'; },
     get puoInviare() { return this.avviata && !this.locked; },
     init() {
-      if (location.hash === '#risposte') {
-        (SQUADRA_FISSA ? this.$refs.s_problema : this.$refs.s_squadra).focus();
-        history.replaceState(null, '', location.pathname + location.search);
-      } else {
+      // Cursore sulla consegna (il riquadro in alto); dopo un jolly, appena registrato o rifiutato, di nuovo sul jolly.
+      let dopoJolly = false;
+      try { dopoJolly = sessionStorage.getItem('gdm-dopo-jolly') === '1'; sessionStorage.removeItem('gdm-dopo-jolly'); } catch (e) {}
+      if (dopoJolly) {
         (SQUADRA_FISSA ? this.$refs.j_problema : this.$refs.j_squadra).focus();
+      } else {
+        (SQUADRA_FISSA ? this.$refs.s_problema : this.$refs.s_squadra).focus();
       }
+      if (location.hash === '#risposte') history.replaceState(null, '', location.pathname + location.search);
       setInterval(() => { this.ora = Date.now(); }, 1000);
       setInterval(() => this.aggiorna(), 2000);
     },
@@ -484,6 +489,7 @@ function consegna() {
           return;
         }
       }
+      try { sessionStorage.setItem('gdm-dopo-jolly', '1'); } catch (e) {}
       e.target.submit();
     },
     apriConferma(e) {

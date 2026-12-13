@@ -206,8 +206,9 @@ si attiva da solo alla partenza.
 
 ### 5.2 Inserire risposte e jolly
 
-La pagina di Inserimento è fatta per l'uso rapido da tablet: il cursore passa da solo al campo successivo
-(es. `04` `03` Invio per squadra 4, problema 3).
+La pagina di Inserimento è fatta per l'uso rapido da tablet: in alto (a sinistra sugli schermi larghi) la
+consegna delle risposte, sotto (a destra) il jolly. Il cursore parte dalla consegna e passa da solo al campo
+successivo (es. `04` `03` Invio per squadra 4, problema 3); dopo un jolly torna sul jolly.
 
 - In alto, sempre visibili: stato della gara, tempo alla fine e scadenze (domande sul testo, scelta del
   jolly), in ordine di tempo; gialle negli ultimi 2 minuti, jolly e domande rossi nel minuto dopo la scadenza.
