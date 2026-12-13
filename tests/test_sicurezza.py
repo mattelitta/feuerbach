@@ -70,6 +70,28 @@ check("TLS 1.2 con soli cifrari moderni (AES-GCM, ChaCha20) accettato",
 check("TLS 1.2 con cifrari più vecchi (AES-CBC) ancora accettato",
       negozia(V.TLSv1_2, V.TLSv1_2, "ECDHE+AES:!AESGCM") == "TLSv1.2")
 
+
+# --- porta HTTPS chiamata in chiaro (indirizzo scritto senza «https://»): rimando, non connessione chiusa ---
+def in_chiaro(richiesta: bytes) -> bytes:
+    with socket.create_connection((REMOTE_IP, _porta), timeout=5) as s:
+        s.sendall(richiesta)
+        risposta = b""
+        while chunk := s.recv(4096):
+            risposta += chunk
+        return risposta
+
+
+risposta = in_chiaro(b"GET /display/?x=1 HTTP/1.1\r\nHost: " + REMOTE_IP.encode() + b"\r\n\r\n")
+check("porta HTTPS in chiaro: rimando a https:// sullo stesso indirizzo e percorso",
+      risposta.startswith(b"HTTP/1.1 301 ")
+      and f"\r\nLocation: {REMOTE}/display/?x=1\r\n".encode() in risposta, risposta[:200])
+check("porta HTTPS in chiaro: nessun contenuto dell'applicazione", risposta.endswith(b"\r\n\r\n")
+      and b"Feuerbach" not in risposta and b"gdm-accesso" not in risposta)
+risposta = in_chiaro(b"GET http://altro.example/x HTTP/1.1\r\nHost: altro.example\r\n\r\n")
+check("porta HTTPS in chiaro: il rimando usa l'indirizzo della connessione, non quello dichiarato",
+      f"\r\nLocation: {REMOTE}/\r\n".encode() in risposta, risposta[:200])
+check("dopo le richieste in chiaro la porta HTTPS funziona ancora", negozia(V.TLSv1_3, V.TLSv1_3) == "TLSv1.3")
+
 # --- porta HTTP: per gli altri dispositivi solo il rimando a HTTPS ---
 st, h, b = req("/inserimento/1?x=1", base=REMOTE_HTTP)
 check("remoto su HTTP: rimandato all'indirizzo HTTPS, stesso percorso",

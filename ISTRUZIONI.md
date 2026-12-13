@@ -35,6 +35,8 @@ della stessa rete locale. Non serve internet.
 
 - La porta 8000 serve solo il computer server (il traffico non esce dal computer). Un altro dispositivo che
   la usa viene rimandato all'indirizzo HTTPS sulla porta 8443.
+- Anche scrivendo l'indirizzo senza `https://` (es. `192.168.1.10:8443`) si arriva alla pagina giusta: il
+  browser prova in chiaro e la porta 8443 lo rimanda subito alla versione cifrata.
 - L'indirizzo da usare sugli altri dispositivi è scritto nella home Admin e nella finestra di avvio.
 - Le pagine di Admin e Regia e l'elenco delle gare dell'Inserimento si aggiornano da sole quando cambia lo
   stato della gara (avvio, pausa, oscuramento, fine, classifica finale, modifiche da un'altra finestra), mai
@@ -420,7 +422,7 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 |---|---|
 | Il browser dice che il sito non è sicuro | È l'avviso del certificato: va accettato una volta per dispositivo ([4.1](#41-primo-collegamento)) |
 | L'avviso del certificato ricompare | Succede se è cambiato l'indirizzo del computer server; altrimenti controllare l'impronta |
-| Un dispositivo non si collega | Stessa rete del server? Indirizzo con `https://` e porta `8443`? Account e password giusti? Dopo 5 errori l'indirizzo è bloccato per un minuto |
+| Un dispositivo non si collega | Stessa rete del server? Indirizzo e porta (`8443`) giusti? Account e password giusti? Dopo 5 errori l'indirizzo è bloccato per un minuto |
 | La password di admin non funziona più | Dopo 24 ore senza attività viene cancellata: impostarne una nuova nella home Admin |
 | Una squadra ha perso la password | Pagina **Accessi** della gara, tasto «Mostra» (o «Nuova password») |
 | Una squadra ha sbagliato jolly | Lo corregge lo staff, dal computer server o con l'account admin |
