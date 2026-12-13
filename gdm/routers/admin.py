@@ -188,7 +188,8 @@ async def admin_sblocca(request: Request):
 @router.get("/crea", response_class=HTMLResponse)
 async def admin_crea_form(request: Request):
     require_localhost(request)
-    return templates.TemplateResponse("admin/crea.html", {"request": request})
+    # anno di oggi nell'esempio del nome ("Gara a squadre 2026"), non uno fisso che invecchia
+    return templates.TemplateResponse("admin/crea.html", {"request": request, "anno": datetime.now().year})
 
 
 def _qualificate(qualificazione: str, num_qualified: str) -> int:

@@ -6,6 +6,9 @@ import re
 from _util import APP, BASE, PORT, check, db, finish, lan_ip, req
 
 # --- creazione e gestione di squadre e problemi ---
+from datetime import datetime  # noqa: E402
+check("modulo di creazione: l'esempio di nome ha l'anno di oggi, non uno fisso",
+      f'placeholder="Gara a squadre {datetime.now().year}"' in req("/admin/crea")[2])
 st, h, _ = req("/admin/crea", {"name": "Prova layout", "date": "2026-12-01", "threshold_minute": "60", "blackout_minute": "80"})
 loc = h.get("location", "")
 check("dopo la creazione si va a 'Modifica parametri' sulle squadre", st == 303 and loc.endswith("/modifica#squadre"))
