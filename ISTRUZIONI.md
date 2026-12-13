@@ -293,7 +293,7 @@ ignorare l'avviso). Le consegne già salvate non si perdono.
 ### Impostazioni (in Regia)
 
 - **Scala del testo** (1–7), in tempo reale: 1 per 30 e più squadre, 5 per 5–10 squadre, 6 e 7 per
-  pochissime squadre.
+  pochissime squadre. Cresce tutto il contenuto della vista e, un po' meno, il tempo rimanente in alto.
 - **Alterna più viste**: si scelgono le viste e ogni quanti secondi cambiarle (da 3 a 3600). Gli schermi con le
   stesse impostazioni cambiano insieme, anche a Regia chiusa.
 - **Interno**: per gli schermi dello staff. Ignora l'oscuramento e mostra sempre classifica, punteggi e jolly,

@@ -88,9 +88,12 @@
     }
     .reveal-anim { animation: fadeSlideIn 0.5s ease both; }
     /* Jolly in stato gara e matrice: banda dorata spessa tra due filetti scuri, così si stacca da
-       qualsiasi casella (verde, rossa o vuota) su entrambi i temi. */
+       qualsiasi casella (verde, rossa o vuota) su entrambi i temi. Spessore in em (almeno 3 px): segue la scala
+       del testo, invece di coprire il numero alle scale piccole e sparire a quelle grandi. */
     .cella-jolly {
-      box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 5px var(--c-jolly), inset 0 0 0 6px rgba(0,0,0,.45);
+      --banda: max(3px, 0.28em);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 var(--banda) var(--c-jolly),
+                  inset 0 0 0 calc(var(--banda) + 1px) rgba(0,0,0,.45);
     }
     /* Tema chiaro */
     body[data-theme="light"] .bg-slate-900 { background: #ffffff !important; }
@@ -140,7 +143,7 @@
     </div>
   </div>
   <div class="flex items-baseline gap-3 shrink-0">
-    <span class="etichetta hidden sm:inline">Tempo rimanente</span>
+    <span id="hdr-etichetta-tempo" class="etichetta hidden sm:inline">Tempo rimanente</span>
     <span id="hdr-timer" class="orologio text-4xl sm:text-5xl"></span>
   </div>
 </header>
@@ -204,8 +207,15 @@ function updateHeader() {
   document.getElementById('hdr-interno').classList.toggle('hidden', !state.blackout_ignored);
   const rem = Math.max(0, state.remaining_seconds);
   const urgent = rem < 300 && state.status === 'running';
-  document.getElementById('hdr-timer').textContent = fmtTime(rem);
-  document.getElementById('hdr-timer').className = 'orologio text-4xl sm:text-5xl' + (urgent ? ' urgente' : '');
+  const timer = document.getElementById('hdr-timer');
+  timer.textContent = fmtTime(rem);
+  timer.className = 'orologio' + (urgent ? ' urgente' : '');
+  // Il tempo rimanente segue la scala del testo, ma meno del contenuto (da 0,85 a 1,5 volte la dimensione
+  // della scala 3). Su schermi stretti non supera 9,6vw (come il vecchio text-4xl a 375 px: non tocca il logo).
+  const k = TEMPO_SCALA[(state && state.text_scale) || 3];
+  timer.style.fontSize = `min(${(3 * k).toFixed(2)}rem, 9.6vw)`;
+  timer.style.lineHeight = '1';
+  document.getElementById('hdr-etichetta-tempo').style.fontSize = `${(0.75 * Math.sqrt(k)).toFixed(3)}rem`;
 }
 
 function render() {
@@ -289,15 +299,17 @@ function renderMessage() {
 
 // --- Preset di scala (1=minima … 7=massima; 6 e 7 per gare con poche squadre) ---
 const SCALES = {
-  1: { rankW:'1.8rem', nameW:'6rem',  scoreW:'2.2rem', rankFs:'0.75rem', nameFs:'0.65rem', subFs:'0.55rem', barH:'0.8rem',  gap:'0.08rem', titleFs:'0.85rem', cellFs:'0.6rem',  cellMinW:'36px', cellPy:'0.08rem' },
-  2: { rankW:'2.3rem', nameW:'8rem',  scoreW:'2.8rem', rankFs:'0.95rem', nameFs:'0.82rem', subFs:'0.65rem', barH:'1.2rem',  gap:'0.15rem', titleFs:'1rem',    cellFs:'0.7rem',  cellMinW:'46px', cellPy:'0.12rem' },
-  3: { rankW:'3rem',   nameW:'12rem', scoreW:'4rem',   rankFs:'1.25rem', nameFs:'1rem',    subFs:'0.75rem', barH:'2rem',    gap:'0.2rem',  titleFs:'1.1rem',  cellFs:'0.85rem', cellMinW:'56px', cellPy:'0.2rem'  },
-  4: { rankW:'3.5rem', nameW:'14rem', scoreW:'4.5rem', rankFs:'1.6rem',  nameFs:'1.2rem',  subFs:'0.9rem',  barH:'2.5rem',  gap:'0.35rem', titleFs:'1.3rem',  cellFs:'1rem',    cellMinW:'66px', cellPy:'0.3rem'  },
-  5: { rankW:'4.5rem', nameW:'17rem', scoreW:'5.5rem', rankFs:'2rem',    nameFs:'1.4rem',  subFs:'1rem',    barH:'3rem',    gap:'0.5rem',  titleFs:'1.5rem',  cellFs:'1.15rem', cellMinW:'78px', cellPy:'0.4rem'  },
-  6: { rankW:'5.5rem', nameW:'21rem', scoreW:'6.5rem', rankFs:'2.5rem',  nameFs:'1.75rem', subFs:'1.2rem',  barH:'3.75rem', gap:'0.65rem', titleFs:'1.8rem',  cellFs:'1.4rem',  cellMinW:'94px', cellPy:'0.5rem'  },
-  7: { rankW:'6.5rem', nameW:'25rem', scoreW:'7.5rem', rankFs:'3rem',    nameFs:'2.1rem',  subFs:'1.4rem',  barH:'4.5rem',  gap:'0.8rem',  titleFs:'2.1rem',  cellFs:'1.7rem',  cellMinW:'112px', cellPy:'0.6rem' },
+  1: { rankW:'1.8rem', nameW:'6rem',  scoreW:'2.2rem', rankFs:'0.75rem', nameFs:'0.65rem', subFs:'0.55rem', barH:'0.8rem',  gap:'0.08rem', titleFs:'0.85rem', cellPy:'0.08rem' },
+  2: { rankW:'2.3rem', nameW:'8rem',  scoreW:'2.8rem', rankFs:'0.95rem', nameFs:'0.82rem', subFs:'0.65rem', barH:'1.2rem',  gap:'0.15rem', titleFs:'1rem',    cellPy:'0.12rem' },
+  3: { rankW:'3rem',   nameW:'12rem', scoreW:'4rem',   rankFs:'1.25rem', nameFs:'1rem',    subFs:'0.75rem', barH:'2rem',    gap:'0.2rem',  titleFs:'1.1rem',  cellPy:'0.2rem'  },
+  4: { rankW:'3.5rem', nameW:'14rem', scoreW:'4.5rem', rankFs:'1.6rem',  nameFs:'1.2rem',  subFs:'0.9rem',  barH:'2.5rem',  gap:'0.35rem', titleFs:'1.3rem',  cellPy:'0.3rem'  },
+  5: { rankW:'4.5rem', nameW:'17rem', scoreW:'5.5rem', rankFs:'2rem',    nameFs:'1.4rem',  subFs:'1rem',    barH:'3rem',    gap:'0.5rem',  titleFs:'1.5rem',  cellPy:'0.4rem'  },
+  6: { rankW:'5.5rem', nameW:'21rem', scoreW:'6.5rem', rankFs:'2.5rem',  nameFs:'1.75rem', subFs:'1.2rem',  barH:'3.75rem', gap:'0.65rem', titleFs:'1.8rem',  cellPy:'0.5rem'  },
+  7: { rankW:'6.5rem', nameW:'25rem', scoreW:'7.5rem', rankFs:'3rem',    nameFs:'2.1rem',  subFs:'1.4rem',  barH:'4.5rem',  gap:'0.8rem',  titleFs:'2.1rem',  cellPy:'0.6rem' },
 };
 function sc() { return SCALES[state && state.text_scale ? state.text_scale : 3]; }
+// Tempo rimanente nella testata: fattore rispetto alla scala 3 (3rem), più lento del contenuto
+const TEMPO_SCALA = { 1: 0.85, 2: 0.92, 3: 1, 4: 1.1, 5: 1.2, 6: 1.35, 7: 1.5 };
 
 // --- Helper: titolo inline (stessa struttura flex dei bar, nessuna riga extra) ---
 function rigaTitolo(text) {
@@ -486,6 +498,13 @@ function renderCompStatus() {
   const n = state.n;
   const nq = state.num_qualified;
   const s = sc();
+  // Una sola dimensione per tutta la griglia (squadre, caselle, intestazioni dei problemi, risolutori), quella dei
+  // nomi della scala scelta: prima caselle, intestazioni e risolutori ne usavano tre diverse (le intestazioni e il
+  // contatore quella delle posizioni in classifica, che cresce molto più in fretta) e non crescevano insieme.
+  // Spaziature in em, così seguono il testo.
+  const fs = s.nameFs;
+  // Segno meno tipografico (−): con il trattino «-10» sembrava «- 10»
+  const numero = v => v > 0 ? '+' + v : (v < 0 ? '\u2212' + Math.abs(v) : '0');
 
   const cellBg = {
     empty:   ['bg-slate-700', 'bg-slate-600'],
@@ -500,9 +519,9 @@ function renderCompStatus() {
           <th class="text-left pr-3 titolo-vista sticky left-0 bg-slate-900"
               style="font-size:${s.titleFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">Stato gara</th>`;
   probs.forEach(p => {
-    html += `<th class="text-center font-medium" style="min-width:${s.cellMinW};padding:${s.cellPy} 2px">
-      <div style="font-size:${s.rankFs}" class="font-bold text-slate-300">${String(p.number).padStart(2,'0')}</div>
-      <div style="font-size:${s.rankFs}" class="font-bold" style="color:var(--c-valore)">${Math.round(p.value)}</div>
+    html += `<th class="text-center font-medium" style="font-size:${fs};min-width:3.6em;padding:${s.cellPy} 0.12em;line-height:1.25">
+      <div class="font-semibold text-slate-400">${String(p.number).padStart(2,'0')}</div>
+      <div class="font-bold" style="color:var(--c-valore)">${Math.round(p.value)}</div>
     </th>`;
   });
   html += `</tr></thead><tbody>`;
@@ -535,11 +554,11 @@ function renderCompStatus() {
       if (solved)        { bg = cellBg.correct[tone]; textColor = 'text-green-300'; }
       else if (errors>0) { bg = cellBg.error[tone];   textColor = 'text-red-300'; }
       else               { bg = cellBg.empty[tone];   textColor = ''; }
-      const text = (errors > 0 || solved) ? (contrib > 0 ? '+'+Math.round(contrib) : Math.round(contrib)) : '';
-      html += `<td class="text-center" style="padding:${s.cellPy} 2px">
-        <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center"
-             style="min-height:calc(${s.cellFs} * 2.2);padding:2px 4px">
-          <span class="font-bold ${textColor}" style="font-size:${s.cellFs}">${text}</span>
+      const text = (errors > 0 || solved) ? numero(Math.round(contrib)) : '';
+      html += `<td class="text-center" style="font-size:${fs};padding:${s.cellPy} 0.12em">
+        <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center tabular-nums"
+             style="min-height:1.9em;padding:0.1em 0.3em">
+          <span class="font-bold ${textColor}">${text}</span>
         </div>
       </td>`;
     });
@@ -556,8 +575,8 @@ function renderCompStatus() {
     let bg = 'bg-slate-700 text-slate-400';
     if (count >= n) bg = 'bg-red-800 text-red-200';
     else if (count >= 1) bg = 'bg-yellow-800 text-yellow-200';
-    html += `<td class="text-center" style="padding:${s.cellPy} 2px">
-      <span class="font-bold px-1 rounded ${bg}" style="font-size:${s.rankFs}">${count}</span>
+    html += `<td class="text-center" style="font-size:${fs};padding:${s.cellPy} 0.12em">
+      <span class="font-bold rounded inline-block tabular-nums ${bg}" style="min-width:1.8em;padding:0.05em 0.4em">${count}</span>
     </td>`;
   });
   html += `</tr></tfoot></table></div>`;
@@ -574,6 +593,8 @@ function renderMatrix() {
   const teams = [...state.teams].sort((a,b) => a.number - b.number);
   const probs = state.problems;
   const s = sc();
+  // Una sola dimensione per numeri di squadra, di problema ed errori (come nello stato gara), spaziature in em
+  const fs = s.nameFs;
 
   const cellBg = {
     empty:   ['bg-slate-700', 'bg-slate-600'],
@@ -588,8 +609,8 @@ function renderMatrix() {
           <th class="text-left pr-3 titolo-vista sticky left-0 bg-slate-900"
               style="font-size:${s.titleFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">Matrice</th>`;
   probs.forEach(p => {
-    html += `<th class="text-center font-medium" style="min-width:${s.cellMinW};padding:${s.cellPy} 2px">
-      <div style="font-size:${s.rankFs}" class="font-bold text-slate-300">${String(p.number).padStart(2,'0')}</div>
+    html += `<th class="text-center font-semibold text-slate-400" style="font-size:${fs};min-width:3.2em;padding:${s.cellPy} 0.12em">
+      ${String(p.number).padStart(2,'0')}
     </th>`;
   });
   html += `</tr></thead><tbody>`;
@@ -599,7 +620,7 @@ function renderMatrix() {
     const rowBg = tone === 0 ? 'bg-slate-800' : 'bg-slate-700';
     html += `<tr class="${rowBg}">
       <td class="pr-3 font-bold whitespace-nowrap sticky left-0 ${rowBg} ${t.is_guest ? 'ospite' : 'text-slate-200'}"
-          style="font-size:${s.rankFs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">${String(t.number).padStart(2,'0')}</td>`;
+          style="font-size:${fs};padding-top:${s.cellPy};padding-bottom:${s.cellPy}">${String(t.number).padStart(2,'0')}</td>`;
     probs.forEach(p => {
       const solved = t.problem_solved[p.id];
       const errors = t.problem_errors[p.id] || 0;
@@ -608,9 +629,10 @@ function renderMatrix() {
       if (solved)          bg = cellBg.correct[tone];
       else if (errors > 0) { bg = cellBg.error[tone]; text = errors; }
       else                 bg = cellBg.empty[tone];
-      html += `<td class="text-center" style="padding:${s.cellPy} 2px">
-        <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center" style="min-height:calc(${s.cellFs} * 2.2);padding:2px 4px">
-          <span class="font-bold text-red-300" style="font-size:${s.cellFs}">${text}</span>
+      html += `<td class="text-center" style="font-size:${fs};padding:${s.cellPy} 0.12em">
+        <div class="${bg} rounded ${isJolly ? 'cella-jolly' : ''} flex items-center justify-center tabular-nums"
+             style="min-height:1.9em;padding:0.1em 0.3em">
+          <span class="font-bold text-red-300">${text}</span>
         </div>
       </td>`;
     });
