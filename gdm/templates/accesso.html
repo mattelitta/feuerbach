@@ -18,9 +18,18 @@
       <input name="username" required {% if not username %}autofocus{% endif %} placeholder="Nome utente"
              value="{{ username or '' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
              aria-label="Nome utente" class="w-full border-2 rounded-lg px-4 py-3 text-lg focus:border-blue-500 outline-none">
-      <input name="password" type="password" required {% if username %}autofocus{% endif %} placeholder="Password"
-             autocomplete="current-password" aria-label="Password"
-             class="w-full border-2 rounded-lg px-4 py-3 text-lg focus:border-blue-500 outline-none">
+      {# Tasto «Mostra»: le password delle gare sono parole e numeri da copiare da un foglio, leggerle aiuta.
+         Il campo resta lo stesso (type password/text), quindi i gestori di password continuano a riconoscerlo. #}
+      <div class="relative" x-data="{ vedi: false }">
+        <input id="campo-password" name="password" type="password" :type="vedi ? 'text' : 'password'" required
+               {% if username %}autofocus{% endif %} placeholder="Password"
+               autocomplete="current-password" aria-label="Password" autocapitalize="none" autocorrect="off" spellcheck="false"
+               class="w-full border-2 rounded-lg pl-4 pr-24 py-3 text-lg focus:border-blue-500 outline-none">
+        <button type="button" @click="vedi = !vedi; $nextTick(() => document.getElementById('campo-password').focus())"
+                :aria-pressed="vedi" aria-controls="campo-password" aria-pressed="false"
+                class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded text-sm text-gray-600 hover:bg-gray-100"
+                x-text="vedi ? 'Nascondi' : 'Mostra'">Mostra</button>
+      </div>
       <button type="submit"
               class="btn btn-primario btn-lg w-full">
         Entra

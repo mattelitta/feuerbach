@@ -35,6 +35,10 @@ st, h, _ = r("/admin/password-accesso", {"password": "segreta-123"})
 check("un remoto non può impostare la password", st == 303 and h["location"].startswith("/accesso"))
 st, _, _ = req("/admin/password-accesso", {"password": "segreta-123"}, op=local)
 check("il computer server imposta la password", st == 303)
+pagina = r("/accesso")[2]
+check("pagina di accesso: tasto «Mostra» per leggere la password scritta (il campo resta di tipo password)",
+      'aria-controls="campo-password"' in pagina and 'id="campo-password" name="password" type="password"' in pagina
+      and 'autocomplete="current-password"' in pagina)
 
 t0 = time.time()
 st, _, b = r("/accesso", {"username": "admin", "password": "sbagliata", "next": "/inserimento/"})
