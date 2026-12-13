@@ -112,6 +112,7 @@ Nella home Admin: **Nuova gara**, con nome, data e parametri. I parametri si pos
 | Gara a qualificazione | Se attivo, si indica quante squadre si qualificano: in classifica compare una linea sotto l'ultima |
 | Posizioni da rivelare una alla volta | Prime posizioni della classifica finale che la Regia scopre una alla volta; le altre compaiono tutte insieme al primo clic. 0 = tutta la classifica insieme |
 | Storico per le squadre | Se attivo, gli account delle squadre vedono lo storico delle proprie consegne |
+| Display pubblico abilitato | Se attivo, l'account del display pubblico e le squadre aprono il display pubblico e scelgono da sé una delle schermate permesse in Regia. Spento (predefinito per le gare nuove): l'account del display pubblico non entra e le squadre vedono solo l'inserimento |
 | Tema dei display | Chiaro (predefinito, adatto alla proiezione) o scuro |
 
 ### 3.2 Squadre e problemi
@@ -139,8 +140,9 @@ pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e back
 - **Password di admin**: si imposta nella home Admin (almeno 8 caratteri). Serve ai dispositivi dello staff.
 - **Account delle squadre**: nella pagina **Accessi** della gara, anche uno per ogni squadra con un clic; si
   possono stampare le credenziali su schede da ritagliare. Vedi [Account](#42-account).
-- **Display**: ogni gara ha già un display **Pubblico**; altri se ne aggiungono in **Regia**. Vedi
-  [Display](#7-display).
+- **Display**: ogni gara ha già un display **Pubblico** (da abilitare nei parametri, vedi
+  [Display pubblico](#display-pubblico)); gli schermi in sala, proiettore compreso, si aggiungono in **Regia**.
+  Vedi [Display](#7-display).
 
 ---
 
@@ -152,7 +154,8 @@ pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e back
 2. Il browser mostra un **avviso di sicurezza** sul certificato: è normale, perché il certificato lo crea
    Feuerbach e non un ente pubblico. Si accetta una volta per dispositivo (e di nuovo se cambia l'indirizzo
    del computer server).
-3. Accedere con **nome utente e password** di un account.
+3. Accedere con **nome utente e password** di un account (il tasto «Mostra» nel campo della password fa
+   leggere quello che si è scritto).
 
 Per essere sicuri di essere collegati proprio al computer server: l'impronta SHA-256 del certificato (nei
 dettagli del certificato nel browser) deve coincidere con quella mostrata nella home Admin e nella finestra
@@ -163,8 +166,8 @@ di avvio.
 | Account | Chi lo usa | Cosa può fare |
 |---|---|---|
 | **admin** (nome utente `admin`) | Staff | Inserimento e display di tutte le gare, in qualunque momento (anche dopo la fine), correzioni comprese |
-| **Display pubblico** (uno per gara) | Il PC del proiettore in sala | Solo il display «Pubblico» di quella gara |
-| **Squadre** (creati in **Accessi**) | Le squadre, una o più per account | Il display pubblico, e risposte e jolly solo per le proprie squadre e solo nei tempi della gara |
+| **Display pubblico** (uno per gara) | Chi deve solo guardare (pubblico, accompagnatori) | Solo il display «Pubblico» di quella gara, se abilitato, scegliendo da sé la schermata |
+| **Squadre** (creati in **Accessi**) | Le squadre, una o più per account | Il display pubblico (se abilitato), e risposte e jolly solo per le proprie squadre e solo nei tempi della gara |
 
 Gli account delle squadre:
 
@@ -304,6 +307,24 @@ ignorare l'avviso). Le consegne già salvate non si perdono.
 Il **tema** (chiaro o scuro) si sceglie nei parametri della gara. Per ogni display la Regia mostra i
 dispositivi collegati, con il loro indirizzo.
 
+### Display pubblico
+
+Il display «Pubblico» non lo comanda la Regia: ogni dispositivo che lo apre (le squadre dai loro telefoni,
+l'account del display pubblico) **sceglie da sé la schermata e la scala del testo**, con la barra in basso. La
+barra sparisce dopo qualche secondo e ricompare toccando lo schermo o muovendo il mouse; la scelta resta
+memorizzata nel browser. La scala parte **automatica** in base alla larghezza dello schermo (1 sui telefoni, 2 sui
+tablet, 3 su computer e proiettori, e cambia se si gira il telefono); con − e + si sceglie a mano, «Auto» torna a
+quella automatica.
+
+- Va **abilitato** nei parametri della gara («Display pubblico abilitato»). Spento, l'account del display
+  pubblico non entra (e i suoi dispositivi vengono scollegati) e le squadre vedono solo l'inserimento.
+- In **Regia** si scelgono le schermate tra cui si può scegliere (predefinite: classifica, valori dei problemi,
+  classifica finale, messaggio). Senza nessuna schermata si vede solo il messaggio.
+- Valgono le stesse regole degli altri display pubblici: oscuramento, jolly nascosti fino alla chiusura se così
+  impostato, classifica finale solo nelle posizioni già rivelate. Ogni dispositivo riceve solo i dati della
+  schermata che ha scelto.
+- Per il **proiettore in sala** conviene un display normale, comandato dalla Regia e aperto con l'account admin.
+
 ---
 
 ## 8. Regole di punteggio
@@ -390,8 +411,8 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 - Senza un account non si apre nulla; un dispositivo scollegato dall'Admin non rientra.
 - Admin e Regia rispondono solo al computer server.
 - **Ciò che i display non mostrano non viene nemmeno inviato**: con l'oscuramento nessun punteggio; della
-  classifica finale solo le posizioni già svelate; al display pubblico solo i dati della vista che sta
-  mostrando. I telefoni delle squadre che guardano il display pubblico non compaiono in Regia.
+  classifica finale solo le posizioni già svelate; al display pubblico solo i dati della schermata scelta,
+  e solo tra quelle permesse dalla Regia. I telefoni delle squadre che guardano il display pubblico non compaiono in Regia.
 - Sono rifiutati: moduli inviati da altri siti, pagine incorporate in altri siti, nomi di server falsi,
   richieste enormi, raffiche di richieste (più di una ventina al secondo da un dispositivo).
 - Nomi di squadre, città e problemi sono sempre mostrati come testo, anche se contengono codice.
@@ -429,6 +450,7 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 | Un dispositivo non si collega | Stessa rete del server? Indirizzo e porta (`8443`) giusti? Account e password giusti? Dopo 5 errori l'indirizzo è bloccato per un minuto |
 | La password di admin non funziona più | Dopo 24 ore senza attività viene cancellata: impostarne una nuova nella home Admin |
 | Una squadra ha perso la password | Pagina **Accessi** della gara, tasto «Mostra» (o «Nuova password») |
+| L'account del display pubblico non entra, le squadre non vedono il display | Il display pubblico va abilitato nei parametri della gara ([Display pubblico](#display-pubblico)) |
 | Una squadra ha sbagliato jolly | Lo corregge lo staff, dal computer server o con l'account admin |
 | Il programma si è chiuso durante la gara | Riaprirlo: la gara riprende e l'Admin propone di recuperare il tempo perso ([5.6](#56-se-il-programma-si-chiude)) |
 | «La porta 8000 o 8443 è usata da un altro programma» | Un altro programma occupa la porta: riavviare il computer e riaprire Feuerbach |

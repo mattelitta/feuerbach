@@ -45,6 +45,10 @@ class Competition(Base):
 
     # Account delle squadre: possono vedere lo storico delle consegne delle loro squadre (mai correggerle)
     team_history_visible: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
+    # Display pubblico abilitato: senza, l'account del display pubblico non entra e gli account delle squadre
+    # vedono solo l'inserimento. Spento per le gare nuove (va acceso apposta); la migrazione 21 lo accende per
+    # le gare già salvate, che lo usavano già.
+    public_display_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
 
     # Classification
     num_qualified: Mapped[int] = mapped_column(Integer, default=0)
@@ -334,8 +338,22 @@ class Display(Base):
     rotation_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
     rotation_views_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     rotation_seconds: Mapped[int] = mapped_column(Integer, default=15, server_default='15')
+    # Solo per il display pubblico: le schermate tra cui sceglie chi lo apre (ogni dispositivo la sua, con la sua
+    # scala). None = VISTE_PUBBLICHE_DEFAULT. Vista, scala e viste alternate della regia non valgono per lui.
+    public_views_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     competition: Mapped["Competition"] = relationship("Competition", back_populates="displays")
+
+    @property
+    def public_views(self) -> list[str]:
+        """Schermate del display pubblico, nell'ordine di VISTE_PUBBLICHE (solo quelle valide)."""
+        try:
+            scelte = json.loads(self.public_views_json) if self.public_views_json is not None else None
+        except ValueError:
+            scelte = None
+        if not isinstance(scelte, list):
+            scelte = VISTE_PUBBLICHE_DEFAULT
+        return [v for v in VISTE_PUBBLICHE if v in scelte]
 
     @property
     def rotation_views(self) -> list[str]:
@@ -352,6 +370,11 @@ class Display(Base):
         import time
         secondi = max(1, self.rotation_seconds or 15)
         return views[int((now if now is not None else time.time()) // secondi) % len(views)]
+
+
+# Schermate che il display pubblico può offrire (la vista di prova no: è per chi installa gli schermi in sala)
+VISTE_PUBBLICHE = ("ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking", "message")
+VISTE_PUBBLICHE_DEFAULT = ("ranking", "problem_values", "final_ranking", "message")
 
 
 class Account(Base):

@@ -26,6 +26,7 @@ comp = Competition(
     blackout_minute=7,
     num_qualified=2,
     final_reveal_count=3,
+    public_display_enabled=True,
     status="created",
 )
 db.add(comp)

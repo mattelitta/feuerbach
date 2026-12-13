@@ -29,12 +29,29 @@ def _vai_al_pubblico(request: Request) -> RedirectResponse | None:
         return None
     return RedirectResponse(auth.home_for(request.state.session) if acc.kind == auth.KIND_PUBBLICO
                             else f"/display/{acc.competition_id}/schermo/{acc.public_display_id}"
-                            if acc.public_display_id else "/inserimento/", status_code=303)
+                            if acc.public_display_id else f"/inserimento/{acc.competition_id}", status_code=303)
 
 
 def _controlla_display(request: Request, disp: Display):
     if not auth.accesso(request).display(disp):
-        raise HTTPException(status_code=403, detail="Questo account può aprire solo il display pubblico della sua gara")
+        raise HTTPException(status_code=403, detail="Questo account può aprire solo il display pubblico della sua gara, "
+                                                    "e solo se è abilitato nei parametri della gara")
+
+
+def scelta_pubblica(disp: Display, vista: str | None, scala: str | None) -> tuple[str, int]:
+    """Display pubblico: schermata e scala le sceglie ogni dispositivo (parametri ?vista=&scala= dell'API), ma la
+    schermata solo tra quelle permesse dalla Regia (altrimenti la prima); la scala tra 1 e 7 (altrimenti 3).
+    Senza schermate permesse, il messaggio (nome e data della gara se non ce n'è uno)."""
+    permesse = disp.public_views
+    view = vista if vista in permesse else (permesse[0] if permesse else "message")
+    try:
+        text_scale = min(SCALA_MASSIMA, max(1, int(scala)))
+    except (TypeError, ValueError):
+        text_scale = 3
+    return view, text_scale
+
+
+SCALA_MASSIMA = 7
 
 
 def _segna_schermo(request: Request, disp: Display, db: Session):
@@ -107,6 +124,8 @@ async def display_view(
         "comp": comp,
         "titolo": disp.name,
         "api_url": f"/display/api/{comp_id}/schermo/{display_id}/stato",
+        # display pubblico: barra per scegliere schermata e scala (ognuno per sé)
+        "scelta_pubblica": disp.public_views if disp.is_public else None,
     })
 
 
@@ -137,9 +156,15 @@ async def display_api_stato(request: Request, comp_id: int, display_id: int, db:
         raise HTTPException(status_code=404)
     _controlla_display(request, disp)
     _segna_schermo(request, disp, db)
-    # il display pubblico non è mai interno: lo vedono anche le squadre
-    stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal and not disp.is_public,
-                         text_scale=disp.text_scale or 3, solo_vista=bool(disp.is_public))
+    if disp.is_public:
+        # il display pubblico non è mai interno (lo vedono anche le squadre); schermata e scala le sceglie chi lo
+        # guarda, tra quelle permesse dalla Regia, e riceve solo i dati di quella schermata
+        view, text_scale = scelta_pubblica(disp, request.query_params.get("vista"), request.query_params.get("scala"))
+        stato = stato_viewer(comp, db, view=view, internal=False, text_scale=text_scale, solo_vista=True)
+        stato["viste_permesse"] = disp.public_views
+    else:
+        stato = stato_viewer(comp, db, view=disp.view_now(), internal=disp.internal,
+                             text_scale=disp.text_scale or 3)
     stato["schermo"] = info_schermo(request, disp)
     return stato
 

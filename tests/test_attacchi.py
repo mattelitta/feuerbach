@@ -489,27 +489,40 @@ for numero in ("²", "9" * 5000):
     check(f"numero di squadra strano ({numero[:6]}…): messaggio d'errore, non un errore del server",
           st == 303 and "errore=" in h.get("location", ""), str(st))
 
-# il display pubblico mostra un messaggio: il server non deve inviare punteggi né griglia
+# display pubblico: ogni dispositivo sceglie la schermata, e il server invia solo i dati di quella
 risposta1 = db("SELECT answer FROM problems WHERE competition_id=1 AND number=1")[0][0]
 r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "01", "answer": risposta1})
+req(f"/regia/1/display/{pub_disp}/schermate",
+    {"viste": ["ranking", "team_list", "problem_values", "competition_status", "matrix", "final_ranking", "message"]})
+
+
 api = f"/display/api/1/schermo/{pub_disp}/stato"
-for vista in ("message", "test", "problem_values", "final_ranking"):
-    req(f"/regia/1/display/{pub_disp}/vista", {"view": vista})
-    d = json.loads(r(sq, api)[2])
+
+
+def pubblico(vista):
+    return json.loads(r(sq, f"/display/api/1/schermo/{pub_disp}/stato?vista={vista}")[2])
+
+
+for vista in ("message", "problem_values", "final_ranking"):
+    d = pubblico(vista)
     valori = vista == "problem_values"
     check(f"display pubblico sulla vista «{vista}»: nessuna squadra né risolutori nei dati"
           + (", valori dei problemi sì" if valori else ", nemmeno i valori dei problemi"),
           d["view"] == vista and d["teams"] == [] and bool(d["problems"]) == valori
           and all(p["num_solvers"] is None for p in d["problems"]))
-req(f"/regia/1/display/{pub_disp}/vista", {"view": "ranking"})
-d = json.loads(r(sq, api)[2])
+d = pubblico("test")
+check("display pubblico: la vista di prova non si può chiedere (si riceve la prima permessa)", d["view"] == "ranking")
+d = pubblico("ranking")
 check("display pubblico sulla classifica: punti totali sì, dettaglio per problema e risolutori no",
       d["teams"] and all("total" in t and "problem_contributions" not in t and "problem_solved" not in t
                          for t in d["teams"]) and all(p["num_solvers"] is None for p in d["problems"]))
-req(f"/regia/1/display/{pub_disp}/vista", {"view": "matrix"})
-d = json.loads(r(sq, api)[2])
+d = pubblico("matrix")
 check("display pubblico sulla griglia: il dettaglio c'è (è quello che mostra)",
       d["teams"] and all("problem_solved" in t for t in d["teams"]) and d["problems"][0]["num_solvers"] is not None)
+req(f"/regia/1/display/{pub_disp}/schermate", {"viste": ["ranking", "message"]})
+d = pubblico("matrix")
+check("display pubblico: una schermata non permessa dalla Regia non si ottiene chiedendola (niente dettaglio)",
+      d["view"] == "ranking" and all("problem_solved" not in t for t in d["teams"]))
 
 # jolly scelto dopo aver visto (dal display) se una risposta consegnata era giusta
 team1 = db("SELECT id FROM teams WHERE competition_id=1 AND number=1")[0][0]

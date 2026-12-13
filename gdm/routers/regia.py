@@ -11,7 +11,7 @@ from gdm import auth, collegamenti
 from gdm import firma
 from gdm.database import get_db
 from gdm import formato
-from gdm.models import Competition, Display
+from gdm.models import VISTE_PUBBLICHE, Competition, Display
 from gdm.paths import TEMPLATES_DIR
 
 def _solo_locale(request: Request):
@@ -53,6 +53,7 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
         "comp": comp,
         "displays": displays,
         "views": VIEWS,
+        "viste_pubbliche": VISTE_PUBBLICHE,
         "scala_max": SCALA_MAX,
         "rotazione_secondi": ROTAZIONE_SECONDI,
         "messaggio_max": (MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX),
@@ -178,6 +179,20 @@ async def regia_set_interno(
 
 
 ROTAZIONE_SECONDI = (3, 3600)
+
+
+@router.post("/{comp_id}/display/{display_id}/schermate")
+async def regia_schermate_pubbliche(request: Request, comp_id: int, display_id: int, db: Session = Depends(get_db)):
+    """Display pubblico: schermate tra cui sceglie chi lo apre (anche nessuna: allora vede solo il messaggio)."""
+    disp = db.get(Display, display_id)
+    if not disp or disp.competition_id != comp_id:
+        raise HTTPException(status_code=404)
+    if not disp.is_public:
+        raise HTTPException(status_code=400, detail="Solo il display pubblico ha le schermate a scelta")
+    scelte = (await request.form()).getlist("viste")
+    disp.public_views_json = json.dumps([v for v in VISTE_PUBBLICHE if v in scelte])
+    db.commit()
+    return RedirectResponse(f"/regia/{comp_id}", status_code=303)
 
 
 @router.post("/{comp_id}/messaggio")

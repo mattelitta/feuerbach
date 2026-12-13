@@ -123,6 +123,27 @@
     body[data-theme="light"] .text-yellow-400 { color: #854d0e !important; }
     body[data-theme="light"] table { border-collapse: collapse; }
     body[data-theme="light"] td, body[data-theme="light"] th { border: 1px solid #cbd5e1; }
+    /* Display pubblico: barra in basso per scegliere schermata e scala. Si nasconde dopo qualche secondo senza
+       movimenti (sul proiettore non resta in vista) e ricompare muovendo il mouse, toccando o premendo un tasto. */
+    .scelta-pubblica {
+      /* centrata con i margini automatici (con left: 50% la larghezza utile sarebbe solo metà schermo) */
+      position: fixed; left: 0.5rem; right: 0.5rem; bottom: 0.75rem; margin: 0 auto; width: fit-content; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.75rem;
+      padding: 0.4rem 0.6rem; border-radius: 0.75rem;
+      background: rgba(15, 23, 42, 0.92); color: #e2e8f0; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      font-size: 0.9rem; transition: opacity .3s, transform .3s;
+    }
+    .scelta-pubblica.nascosta { opacity: 0; pointer-events: none; transform: translateY(1rem); }
+    .scelta-pubblica button {
+      border-radius: 0.5rem; padding: 0.35rem 0.7rem; white-space: nowrap; color: #e2e8f0; background: transparent;
+      border: 1px solid rgba(148, 163, 184, .45); cursor: pointer;
+    }
+    .scelta-pubblica button:hover { background: rgba(148, 163, 184, .2); }
+    .scelta-pubblica button[aria-pressed="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 600; }
+    .scelta-pubblica button:disabled { opacity: .35; cursor: default; }
+    .scelta-pubblica .viste { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
+    .scelta-pubblica .scala { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+    .scelta-pubblica .scala button { width: 2rem; padding: 0.35rem 0; font-weight: 700; }
   </style>
 </head>
 <body class="h-screen flex flex-col">
@@ -153,6 +174,20 @@
   <div class="flex items-center justify-center h-full text-slate-500">Caricamento…</div>
 </main>
 
+{% if scelta_pubblica is defined and scelta_pubblica is not none %}
+<!-- Display pubblico: ognuno sceglie la schermata (tra quelle permesse dalla Regia) e la scala del testo -->
+<nav id="scelta-pubblica" class="scelta-pubblica" aria-label="Schermata da mostrare">
+  <div class="viste" id="scelta-viste"></div>
+  <div class="scala">
+    <span>Testo</span>
+    <button type="button" id="scala-meno" title="Testo più piccolo" aria-label="Testo più piccolo">−</button>
+    <span id="scala-valore" class="tabular-nums" style="min-width:1ch;text-align:center"></span>
+    <button type="button" id="scala-piu" title="Testo più grande" aria-label="Testo più grande">+</button>
+    <button type="button" id="scala-auto" title="Scala scelta in base alla larghezza dello schermo" style="width:auto;padding:0.35rem 0.6rem;font-weight:500">Auto</button>
+  </div>
+</nav>
+{% endif %}
+
 <script>
 // Display della regia (/display/api/…) oppure finestra dell'Admin (/admin/api/…/vista/…).
 const API_URL = {{ api_url|tojson }};
@@ -171,17 +206,88 @@ function statusLabel(s) {
   return {running:'In corso', paused:'In pausa', ended:'Terminata', created:'Non iniziata'}[s] || s;
 }
 
+// --- Display pubblico: schermata e scala scelte da questo dispositivo (ricordate nel browser) ---
+const SCELTA_PUBBLICA = {{ 'true' if scelta_pubblica is defined and scelta_pubblica is not none else 'false' }};
+const NOMI_VISTE = { ranking: 'Classifica', team_list: 'Elenco squadre', problem_values: 'Valori problemi',
+  competition_status: 'Stato gara', matrix: 'Matrice', final_ranking: 'Classifica finale', message: 'Messaggio' };
+const CHIAVE_SCELTA = 'gdm-pubblico-{{ comp.id }}';
+let scelta = { vista: null, scala: null };  // scala null = automatica
+try { Object.assign(scelta, JSON.parse(localStorage.getItem(CHIAVE_SCELTA)) || {}); } catch (e) {}
+let vistePermesse = '';
+
+function salvaScelta() {
+  try { localStorage.setItem(CHIAVE_SCELTA, JSON.stringify(scelta)); } catch (e) {}
+}
+// Scala automatica finché il dispositivo non ne sceglie una: dalla larghezza della finestra (telefono 1, tablet 2,
+// computer e proiettore 3). Segue le rotazioni del telefono; «Auto» torna alla scala automatica.
+function scalaAutomatica() {
+  const w = window.innerWidth;
+  return w < 640 ? 1 : (w < 1100 ? 2 : 3);
+}
+function scalaScelta() { return scelta.scala || scalaAutomatica(); }
+function urlStato() {
+  if (!SCELTA_PUBBLICA) return API_URL;
+  return `${API_URL}?vista=${encodeURIComponent(scelta.vista || '')}&scala=${encodeURIComponent(scalaScelta())}`;
+}
+function scegliVista(v) { scelta.vista = v; salvaScelta(); fetchState(); }
+function cambiaScala(d) { scelta.scala = Math.min(7, Math.max(1, scalaScelta() + d)); salvaScelta(); fetchState(); }
+function scalaAuto() { scelta.scala = null; salvaScelta(); fetchState(); }
+function aggiornaScelta() {
+  if (!SCELTA_PUBBLICA || !state) return;
+  const viste = state.viste_permesse || [];
+  if (viste.join() !== vistePermesse) {  // l'elenco lo cambia la Regia: si ridisegna solo quando cambia
+    vistePermesse = viste.join();
+    const box = document.getElementById('scelta-viste');
+    box.innerHTML = '';
+    viste.forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.vista = v;
+      b.textContent = NOMI_VISTE[v] || v;
+      b.addEventListener('click', () => { scegliVista(v); mostraScelta(); });
+      box.appendChild(b);
+    });
+  }
+  document.querySelectorAll('#scelta-viste button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === state.view)));
+  document.getElementById('scala-valore').textContent = state.text_scale;
+  document.getElementById('scala-meno').disabled = state.text_scale <= 1;
+  document.getElementById('scala-piu').disabled = state.text_scale >= 7;
+  document.getElementById('scala-auto').setAttribute('aria-pressed', String(!scelta.scala));
+}
+let timerScelta = null;
+function mostraScelta() {
+  const barra = document.getElementById('scelta-pubblica');
+  if (!barra) return;
+  barra.classList.remove('nascosta');
+  clearTimeout(timerScelta);
+  timerScelta = setTimeout(() => barra.classList.add('nascosta'), 5000);
+}
+if (SCELTA_PUBBLICA) {
+  document.getElementById('scala-meno').addEventListener('click', () => { cambiaScala(-1); mostraScelta(); });
+  document.getElementById('scala-piu').addEventListener('click', () => { cambiaScala(1); mostraScelta(); });
+  document.getElementById('scala-auto').addEventListener('click', () => { scalaAuto(); mostraScelta(); });
+  let ridimensiona = null;  // con la scala automatica, una rotazione del telefono la ricalcola
+  window.addEventListener('resize', () => { clearTimeout(ridimensiona); if (!scelta.scala) ridimensiona = setTimeout(fetchState, 300); });
+  ['pointermove', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, mostraScelta, { passive: true }));
+  mostraScelta();
+}
+
+let ultimaRichiesta = 0;
 async function fetchState() {
+  const mia = ++ultimaRichiesta;  // dopo un cambio di schermata, una risposta arrivata in ritardo non la annulla
   try {
-    const r = await fetch(API_URL);
+    const r = await fetch(urlStato());
     if (r.status === 401) {
       location.href = '/accesso?next=' + encodeURIComponent(location.pathname);
       return;
     }
     if (!r.ok) return;
-    state = await r.json();
+    const nuovo = await r.json();
+    if (mia !== ultimaRichiesta) return;
+    state = nuovo;
     document.body.dataset.theme = state.display_theme || 'dark';
     updateHeader();
+    aggiornaScelta();
     if (state.view !== lastView) {
       lastView = state.view;
       render();

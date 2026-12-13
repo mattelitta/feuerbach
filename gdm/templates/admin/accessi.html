@@ -67,7 +67,12 @@
 <!-- Display pubblico -->
 <section class="bg-white rounded-lg border p-4 mb-4">
   <h2 class="font-semibold mb-1">Display pubblico</h2>
-  <p class="text-sm text-gray-500 mb-3">Apre solo il display «Pubblico» della gara (per esempio il PC del proiettore in sala).</p>
+  <p class="text-sm text-gray-500 mb-3">Apre solo il display «Pubblico» della gara, scegliendo da sé una delle schermate
+    permesse in Regia.</p>
+  {% if not comp.public_display_enabled %}
+  <p class="text-sm bg-gray-100 text-gray-700 rounded px-3 py-2 mb-3">Il display pubblico è <strong>spento</strong>: questo account
+    non entra e le squadre vedono solo l'inserimento. Si accende nei <a href="/admin/gara/{{ comp.id }}/modifica" class="link">parametri della gara</a>.</p>
+  {% endif %}
   {% if pubblico %}
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
     <span><span class="text-gray-500">Nome utente</span> <span class="font-mono font-semibold">{{ pubblico.username }}</span></span>

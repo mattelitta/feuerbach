@@ -158,11 +158,25 @@ def set_password(db, password: str):
 
 
 def account_attivo(db, account: Account) -> bool:
-    """Un account di gara vale finché la sua gara esiste e non è archiviata; admin solo con la password."""
+    """Un account di gara vale finché la sua gara esiste e non è archiviata; admin solo con la password.
+    L'account del display pubblico vale solo se il display pubblico è abilitato nei parametri della gara."""
     if account.kind == KIND_ADMIN:
         return account.password_hash is not None
     comp = db.get(Competition, account.competition_id) if account.competition_id else None
+    if account.kind == KIND_PUBBLICO and comp is not None and not comp.public_display_enabled:
+        return False
     return comp is not None and not comp.is_archived() and bool(account.password_plain)
+
+
+def id_display_pubblico(db, competition_id: int | None) -> int | None:
+    """Il display pubblico che un account di gara può aprire: None se la gara non l'ha abilitato."""
+    if not competition_id:
+        return None
+    comp = db.get(Competition, competition_id)
+    if comp is None or not comp.public_display_enabled:
+        return None
+    d = db.query(Display).filter(Display.competition_id == competition_id, Display.is_public.is_(True)).first()
+    return d.id if d else None
 
 
 def autentica(db, username: str, password: str) -> Account | None:
@@ -239,11 +253,7 @@ def get_session(request: Request) -> SessionInfo | None:
                 return None
             s.last_seen = now
             s.ip = client_ip(request)
-            pubblico = None
-            if account.competition_id:
-                d = db.query(Display).filter(Display.competition_id == account.competition_id,
-                                             Display.is_public.is_(True)).first()
-                pubblico = d.id if d else None
+            pubblico = id_display_pubblico(db, account.competition_id)
             info = SessionInfo(s.id, account.id, account.username, account.kind, account.competition_id,
                                frozenset(account.team_ids), pubblico, now)
             db.commit()
@@ -255,11 +265,7 @@ def get_session(request: Request) -> SessionInfo | None:
 
 def get_session_info(db, account: Account, token: str) -> SessionInfo:
     """Informazioni della sessione appena creata (per scegliere la pagina iniziale dopo l'accesso)."""
-    pubblico = None
-    if account.competition_id:
-        d = db.query(Display).filter(Display.competition_id == account.competition_id,
-                                     Display.is_public.is_(True)).first()
-        pubblico = d.id if d else None
+    pubblico = id_display_pubblico(db, account.competition_id)
     s = db.query(AccessSession).filter(AccessSession.token_hash == _token_hash(token)).first()
     return SessionInfo(s.id if s else 0, account.id, account.username, account.kind, account.competition_id,
                        frozenset(account.team_ids), pubblico, datetime.utcnow())
@@ -356,7 +362,9 @@ class Accesso:
         return self.completo or team_id in self.team_ids
 
     def display(self, disp: Display) -> bool:
-        return self.completo or (disp.competition_id == self.competition_id and bool(disp.is_public))
+        """Gli account di gara aprono solo il display pubblico della loro gara, e solo se è abilitato
+        (altrimenti public_display_id è None)."""
+        return self.completo or (self.public_display_id is not None and disp.id == self.public_display_id)
 
     @property
     def corregge(self) -> bool:

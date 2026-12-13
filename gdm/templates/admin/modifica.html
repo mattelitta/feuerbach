@@ -149,6 +149,15 @@
                   <span class="block text-xs text-gray-500">Ognuno vede solo le consegne delle sue squadre, senza poterle correggere.</span></span>
               </label>
             </div>
+            <div class="col-span-2">
+              <label class="flex items-start gap-2 text-sm cursor-pointer select-none">
+                <input type="checkbox" name="display_pubblico" value="1" class="w-4 h-4 mt-0.5" {% if comp.public_display_enabled %}checked{% endif %}>
+                <span><span class="font-medium">Display pubblico abilitato</span>
+                  <span class="block text-xs text-gray-500">L'account del display pubblico e le squadre (dai loro telefoni) scelgono
+                    da sé una delle schermate permesse in Regia. Spento: l'account del display pubblico non entra e le squadre
+                    vedono solo l'inserimento.</span></span>
+              </label>
+            </div>
           </div>
         </section>
       </div>

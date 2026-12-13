@@ -203,7 +203,7 @@ req("/admin/gara/1/" + ("pausa" if stato == "running" else "avvia"), {})
 check("cambio di stato della gara: cambiano le firme di pagina gara, regia ed elenco",
       req(url_gara)[2] != prima and req(url_regia)[2] != prima_regia and req(url_elenco)[2] != prima_elenco)
 url_regia, prima_regia = firma_pagina(req("/regia/1")[2])
-d = db("SELECT id FROM displays WHERE competition_id=1")[0][0]
+d = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=0")[0][0]  # vista e scala: non il pubblico
 req(f"/regia/1/display/{d}/scala", {"scale": "4"})
 check("regia: cambia anche con le impostazioni dei display", req(url_regia)[2] != prima_regia)
 

@@ -112,6 +112,14 @@ def _rotation_columns(c):
     _add_column(c, "displays", "rotation_seconds", "INTEGER DEFAULT 15")
 
 
+def _display_pubblico(c):
+    # Display pubblico da abilitare nei parametri (spento per le gare nuove): le gare già salvate lo usavano,
+    # quindi restano abilitate. Colonna con DEFAULT 0 come nei database nuovi, poi 1 per quelle esistenti.
+    _add_column(c, "competitions", "public_display_enabled", "BOOLEAN DEFAULT 0")
+    c.exec_driver_sql("UPDATE competitions SET public_display_enabled = 1")
+    _add_column(c, "displays", "public_views_json", "TEXT")
+
+
 MIGRATIONS = [
     lambda c: _add_column(c, "displays", "text_scale", "INTEGER DEFAULT 3"),               # 1
     lambda c: _add_column(c, "competitions", "display_theme", "VARCHAR DEFAULT 'light'"),  # 2
@@ -137,6 +145,7 @@ MIGRATIONS = [
     _message_columns,                                                                          # 18
     _logo_columns,                                                                             # 19
     _accounts,                                                                                 # 20
+    _display_pubblico,                                                                         # 21
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

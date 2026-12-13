@@ -33,7 +33,8 @@
     {% set sessione = request.state.session %}
     {% set sezioni = [('/admin/', 'Admin'), ('/inserimento/', 'Inserimento'), ('/regia/', 'Regia'), ('/display/', 'Display')]
                      if request.state.is_local else ([('/display/', 'Display')] if sessione and sessione.kind == 'pubblico'
-                     else [('/inserimento/', 'Inserimento'), ('/display/', 'Display')]) %}
+                     else [('/inserimento/', 'Inserimento')] + ([] if sessione and sessione.kind == 'squadre' and not sessione.public_display_id
+                                                                 else [('/display/', 'Display')])) %}
     {% for url, nome in sezioni %}
     <a href="{{ url }}" class="barra-link text-sm{% if request.url.path.startswith(url) %} attivo{% endif %}">{{ nome }}</a>
     {% endfor %}

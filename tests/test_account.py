@@ -35,6 +35,8 @@ check("migrazione: la vecchia password diventa quella dell'account «admin», i 
       admin == [(admin[0][0], "admin", "aa", "bb")] if admin else False
       and c.execute("SELECT account_id FROM access_sessions").fetchall() == [(admin[0][0],)]
       and not c.execute("SELECT 1 FROM settings WHERE key LIKE 'access_password%'").fetchall())
+check("migrazione: le gare già salvate tengono il display pubblico acceso (lo usavano già)",
+      c.execute("SELECT public_display_enabled FROM competitions").fetchall() == [(1,)])
 c.close()
 
 # --- display pubblico e account della gara ---
@@ -171,6 +173,61 @@ check("nessuna correzione e niente jolly mancanti",
       r(sq, f"/inserimento/1/consegne/{sub2}/elimina", {})[0] == 403 and r(sq, f"/inserimento/1/consegne/{sub2}/modifica")[0] == 403
       and r(sq, "/inserimento/1/jolly-mancanti", {})[0] == 403)
 check("display: solo quello pubblico", r(sq, f"/display/1/schermo/{pub_id}")[0] == 200 and r(sq, f"/display/1/schermo/{sala}")[0] == 403)
+
+# --- display pubblico: ognuno sceglie la schermata (tra quelle permesse in Regia) e la scala ---
+def pubblico_api(op, vista="", scala=""):
+    return json.loads(r(op, f"/display/api/1/schermo/{pub_id}/stato?vista={vista}&scala={scala}")[2])
+
+
+pagina = r(sq, f"/display/1/schermo/{pub_id}")[2]
+check("display pubblico: barra per scegliere schermata e scala", 'id="scelta-pubblica"' in pagina and "SCELTA_PUBBLICA = true" in pagina)
+check("un display normale non ha la barra", 'id="scelta-pubblica"' not in req(f"/display/1/schermo/{sala}")[2])
+d = pubblico_api(sq)
+check("schermate predefinite: classifica, valori dei problemi, classifica finale, messaggio; senza scelta la prima",
+      d["viste_permesse"] == ["ranking", "problem_values", "final_ranking", "message"] and d["view"] == "ranking"
+      and d["text_scale"] == 3, str(d.get("viste_permesse")))
+d = pubblico_api(sq, "problem_values", "6")
+check("schermata e scala scelte dal dispositivo", d["view"] == "problem_values" and d["text_scale"] == 6
+      and d["problems"] and d["teams"] == [])
+d = pubblico_api(sq, "matrix", "99")
+check("schermata non permessa: la prima permessa, senza i dati del dettaglio; scala limitata a 7",
+      d["view"] == "ranking" and d["text_scale"] == 7 and all("problem_contributions" not in t for t in d["teams"])
+      and d["problems"] == [])
+check("altri dispositivi non toccati: il display normale tiene la sua vista",
+      json.loads(req(f"/display/api/1/schermo/{sala}/stato")[2])["view"] == db(f"SELECT current_view FROM displays WHERE id={sala}")[0][0])
+req(f"/regia/1/display/{pub_id}/schermate", {"viste": ["matrix", "test", "ranking", "qualsiasi"]})
+check("Regia: schermate salvate nell'ordine standard, senza la vista di prova né valori sconosciuti",
+      db(f"SELECT public_views_json FROM displays WHERE id={pub_id}")[0][0] == '["ranking", "matrix"]'
+      and "A scelta: Classifica · Matrice" in req("/regia/1")[2])
+check("ora la matrice si può scegliere", pubblico_api(sq, "matrix")["view"] == "matrix")
+check("solo il display pubblico ha le schermate a scelta", req(f"/regia/1/display/{sala}/schermate", {"viste": ["ranking"]})[0] == 400)
+req(f"/regia/1/display/{pub_id}/schermate", {})
+check("nessuna schermata permessa: solo il messaggio", pubblico_api(sq, "ranking")["view"] == "message")
+req(f"/regia/1/display/{pub_id}/schermate", {"viste": ["ranking", "problem_values", "final_ranking", "message"]})
+
+# --- display pubblico spento nei parametri della gara ---
+campi = dict(re.findall(r'name="(\w+)"[^>]*value="([^"]*)"', req("/admin/gara/1/modifica")[2]))
+campi.pop("display_pubblico", None)
+campi.pop("storico_squadre", None)
+req("/admin/gara/1/modifica", campi)
+check("parametro salvato: display pubblico spento", db("SELECT public_display_enabled FROM competitions WHERE id=1")[0][0] == 0
+      and "Spento" in req("/admin/gara/1")[2] and "Pubblico · spento" in req("/regia/1")[2])
+check("spento: l'account del display pubblico non entra e i suoi dispositivi sono scollegati",
+      entra(pubblico[0][0], pubblico[0][1])[1] == 401 and r(op, f"/display/1/schermo/{pub_id}")[0] == 303)
+barra = r(sq, "/inserimento/1")[2]
+check("spento: le squadre non vedono il display (rimandate all'inserimento) e la barra non lo propone",
+      r(sq, f"/display/1/schermo/{pub_id}")[0] == 403 and r(sq, f"/display/api/1/schermo/{pub_id}/stato")[0] == 403
+      and r(sq, "/display/")[2] == "" and 'href="/display/"' not in barra)
+check("spento: le squadre inseriscono come prima", "errore" not in consegna(sq, "01", "0002"))
+campi["display_pubblico"] = "1"
+req("/admin/gara/1/modifica", campi)
+op, st, loc = entra(pubblico[0][0], pubblico[0][1])
+check("riacceso: l'account del display pubblico rientra e le squadre lo rivedono",
+      st == 303 and r(sq, f"/display/1/schermo/{pub_id}")[0] == 200 and 'href="/display/"' in r(sq, "/inserimento/1")[2])
+st, h, _ = req("/admin/crea", {"name": "Nuova", "threshold_minute": "60", "blackout_minute": "80"})
+nuova_gara = int(re.search(r"/gara/(\d+)/", h["location"]).group(1))
+check("gare nuove: display pubblico spento (va acceso apposta)",
+      db(f"SELECT public_display_enabled FROM competitions WHERE id={nuova_gara}")[0][0] == 0)
 check("un'altra gara: niente", r(sq, "/inserimento/2")[0] == 403 and r(sq, "/inserimento/2/stato")[0] == 403)
 
 # --- l'account admin può tutto, sempre ---

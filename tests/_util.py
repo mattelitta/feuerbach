@@ -140,7 +140,8 @@ def make_legacy_db(path: Path, with_data=True):
         c.execute("INSERT INTO submissions (competition_id, team_id, problem_id, answer, is_correct, is_post_game, "
                   "game_seconds, submitted_at) VALUES (1, 1, 1, '0042', 1, 0, 120, CURRENT_TIMESTAMP)")
     c.execute("DROP INDEX IF EXISTS ix_access_sessions_account_id")
-    for table, column in (("competitions", "team_history_visible"), ("displays", "is_public"),
+    for table, column in (("competitions", "public_display_enabled"), ("displays", "public_views_json"),
+                          ("competitions", "team_history_visible"), ("displays", "is_public"),
                           ("access_sessions", "account_id"), ("competitions", "uid"), ("submissions", "device_id"), ("competitions", "time_offset_seconds"),
                           ("competitions", "last_alive_at"), ("competitions", "recovery_crash_at"),
                           ("competitions", "recovery_downtime_seconds"), ("competitions", "insertions_locked"),

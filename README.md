@@ -21,8 +21,9 @@ punti notevoli.
   oscuramento automatico, schermi interni per lo staff, viste che si alternano e logo dell'ente organizzatore.
 - **Regia** (sul computer server): cosa mostra ogni display, scala del testo, messaggi in sala, rivelazione
   della classifica finale.
-- **Account**: admin per lo staff, un account per il display pubblico e account per le squadre, che inseriscono
-  solo per sé, solo nei tempi della gara e senza sapere se una risposta è giusta.
+- **Account**: admin per lo staff, account per le squadre, che inseriscono solo per sé, solo nei tempi della gara
+  e senza sapere se una risposta è giusta, e (se abilitato) un display pubblico su cui squadre e pubblico scelgono
+  da sé cosa guardare, tra le schermate permesse dalla Regia.
 - **Risultati**: PDF della classifica e dei valori dei problemi, tutti i dati in Excel o CSV.
 - **Affidabilità**: backup automatici a ogni minuto di gara, ripresa dopo un crash, esportazione e
   importazione delle gare, collegamento cifrato (HTTPS) e protezioni contro chi è sulla stessa rete.

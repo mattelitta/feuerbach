@@ -246,6 +246,7 @@ async def admin_crea(
     display_theme: str = Form("light"),
     jolly_reveal: str = Form("immediate"),
     storico_squadre: str = Form(""),
+    display_pubblico: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -278,6 +279,7 @@ async def admin_crea(
         display_theme=display_theme if display_theme in ('dark', 'light') else 'dark',
         jolly_reveal=jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate',
         team_history_visible=bool(storico_squadre),
+        public_display_enabled=bool(display_pubblico),
         status="created",
     )
     db.add(comp)
@@ -342,6 +344,7 @@ async def admin_modifica(
     display_theme: str = Form("dark"),
     jolly_reveal: str = Form("immediate"),
     storico_squadre: str = Form(""),
+    display_pubblico: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -377,6 +380,9 @@ async def admin_modifica(
     comp.display_theme = display_theme if display_theme in ('dark', 'light') else 'dark'
     comp.jolly_reveal = jolly_reveal if jolly_reveal in ('immediate', 'deadline') else 'immediate'
     comp.team_history_visible = bool(storico_squadre)
+    if comp.public_display_enabled != bool(display_pubblico):
+        comp.public_display_enabled = bool(display_pubblico)
+        auth.svuota_cache()  # le sessioni si rileggono: l'account del display pubblico entra o resta fuori subito
     db.commit()
     state_cache.invalidate(comp_id)
     return RedirectResponse(f"/admin/gara/{comp_id}", status_code=303)
@@ -505,6 +511,7 @@ async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_
         jolly_reveal=orig.jolly_reveal,
         logo=orig.logo, logo_type=orig.logo_type, logo_version=orig.logo_version,
         team_history_visible=orig.team_history_visible,
+        public_display_enabled=orig.public_display_enabled,
         status="created",
     )
     db.add(new_comp)
@@ -516,6 +523,9 @@ async def admin_copia(request: Request, comp_id: int, db: Session = Depends(get_
     db.commit()
     from gdm import account
     account.assicura_pubblico(db, new_comp)  # gli account non si copiano: display pubblico e il suo account nuovi
+    if orig.public_display() is not None:  # le schermate a scelta del display pubblico sì
+        new_comp.public_display().public_views_json = orig.public_display().public_views_json
+        db.commit()
     return RedirectResponse(f"/admin/gara/{new_comp.id}", status_code=303)
 
 
