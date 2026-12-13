@@ -126,6 +126,8 @@ async def display_view(
         "api_url": f"/display/api/{comp_id}/schermo/{display_id}/stato",
         # display pubblico: barra per scegliere schermata e scala (ognuno per sé)
         "scelta_pubblica": disp.public_views if disp.is_public else None,
+        # account di una squadra: tasto per tornare all'inserimento (il display non ha la barra delle pagine)
+        "torna_inserimento": f"/inserimento/{comp_id}" if auth.accesso(request).kind == auth.KIND_SQUADRE else None,
     })
 
 

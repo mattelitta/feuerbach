@@ -181,6 +181,13 @@ def pubblico_api(op, vista="", scala=""):
 
 pagina = r(sq, f"/display/1/schermo/{pub_id}")[2]
 check("display pubblico: barra per scegliere schermata e scala", 'id="scelta-pubblica"' in pagina and "SCELTA_PUBBLICA = true" in pagina)
+check("account di una squadra: dal display un tasto torna all'inserimento della sua gara",
+      'href="/inserimento/1" class="torna"' in pagina
+      and 'class="torna"' not in r(op, f"/display/1/schermo/{pub_id}")[2])  # l'account del display pubblico no
+barra = r(sq, "/inserimento/1")[2]
+check("barra in alto degli altri dispositivi: una riga anche su telefono (su schermi stretti solo il logo, niente nome)",
+      '<span class="hidden sm:inline">Feuerbach</span>' in barra and 'data-breve="1"' in barra
+      and 'data-breve=""' in req("/inserimento/1")[2])
 check("un display normale non ha la barra", 'id="scelta-pubblica"' not in req(f"/display/1/schermo/{sala}")[2])
 d = pubblico_api(sq)
 check("schermate predefinite: classifica, valori dei problemi, classifica finale, messaggio; senza scelta la prima",

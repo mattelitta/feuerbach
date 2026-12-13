@@ -144,6 +144,12 @@
     .scelta-pubblica .viste { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
     .scelta-pubblica .scala { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
     .scelta-pubblica .scala button { width: 2rem; padding: 0.35rem 0; font-weight: 700; }
+    /* Account delle squadre: ritorno all'inserimento, su una riga a sé, in evidenza */
+    .scelta-pubblica .torna {
+      flex-basis: 100%; text-align: center; border-radius: 0.5rem; padding: 0.4rem 0.7rem; font-weight: 600;
+      background: #f8fafc; color: #0f172a; white-space: nowrap;
+    }
+    .scelta-pubblica .torna:hover { background: #e2e8f0; }
   </style>
 </head>
 <body class="h-screen flex flex-col">
@@ -177,6 +183,9 @@
 {% if scelta_pubblica is defined and scelta_pubblica is not none %}
 <!-- Display pubblico: ognuno sceglie la schermata (tra quelle permesse dalla Regia) e la scala del testo -->
 <nav id="scelta-pubblica" class="scelta-pubblica" aria-label="Schermata da mostrare">
+  {% if torna_inserimento is defined and torna_inserimento %}
+  <a href="{{ torna_inserimento }}" class="torna">← Torna all'inserimento</a>
+  {% endif %}
   <div class="viste" id="scelta-viste"></div>
   <div class="scala">
     <span>Testo</span>

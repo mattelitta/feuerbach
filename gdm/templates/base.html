@@ -22,27 +22,30 @@
   </script>
 </head>
 <body class="bg-gray-100 min-h-screen text-gray-900">
-  {# Su schermi stretti: nome e tasti (tema, esci) sulla prima riga, i link delle sezioni sulla seconda.
+  {# Computer server (quattro sezioni), su schermi stretti: nome e tasti (tema, esci) sulla prima riga, i link
+     delle sezioni sulla seconda. Gli altri dispositivi (al massimo due sezioni, spesso un telefono) hanno una riga
+     sola anche su schermi stretti: solo il logo, le sezioni, «Scuro»/«Chiaro» ed «Esci».
      Da 640 px in su tutto su una riga. Nessun elemento va a capo dentro di sé (whitespace-nowrap). #}
-  <nav class="barra text-white px-4 sm:px-6 py-2 sm:py-3 flex flex-wrap items-center gap-x-6 gap-y-1">
+  {% set sessione = request.state.session %}
+  {% set sezioni = [('/admin/', 'Admin'), ('/inserimento/', 'Inserimento'), ('/regia/', 'Regia'), ('/display/', 'Display')]
+                   if request.state.is_local else ([('/display/', 'Display')] if sessione and sessione.kind == 'pubblico'
+                   else [('/inserimento/', 'Inserimento')] + ([] if sessione and sessione.kind == 'squadre' and not sessione.public_display_id
+                                                               else [('/display/', 'Display')])) %}
+  {% set compatta = not request.state.is_local %}
+  <nav class="barra text-white {{ 'px-3' if compatta else 'px-4' }} sm:px-6 py-2 sm:py-3 flex flex-wrap items-center {{ 'gap-x-3 sm:gap-x-6' if compatta else 'gap-x-6' }} gap-y-1">
     <span class="flex items-center gap-2 font-bold text-lg whitespace-nowrap">
-      <img src="/static/favicon.svg" alt="" class="w-8 h-8 -my-0.5">Feuerbach</span>
-    <div class="order-last sm:order-none w-full sm:w-auto flex flex-wrap items-center gap-x-5 gap-y-1 whitespace-nowrap">
+      <img src="/static/favicon.svg" alt="Feuerbach" class="w-8 h-8 -my-0.5"><span class="{{ 'hidden sm:inline' if compatta else '' }}">Feuerbach</span></span>
+    <div class="{{ '' if compatta else 'order-last sm:order-none w-full sm:w-auto' }} flex flex-wrap items-center {{ 'gap-x-3 sm:gap-x-5' if compatta else 'gap-x-5' }} gap-y-1 whitespace-nowrap">
     {% block navlinks %}
     {# La sezione in cui ci si trova è in bianco e in grassetto. #}
-    {% set sessione = request.state.session %}
-    {% set sezioni = [('/admin/', 'Admin'), ('/inserimento/', 'Inserimento'), ('/regia/', 'Regia'), ('/display/', 'Display')]
-                     if request.state.is_local else ([('/display/', 'Display')] if sessione and sessione.kind == 'pubblico'
-                     else [('/inserimento/', 'Inserimento')] + ([] if sessione and sessione.kind == 'squadre' and not sessione.public_display_id
-                                                                 else [('/display/', 'Display')])) %}
     {% for url, nome in sezioni %}
     <a href="{{ url }}" class="barra-link text-sm{% if request.url.path.startswith(url) %} attivo{% endif %}">{{ nome }}</a>
     {% endfor %}
     {% endblock %}
     </div>
-    <div class="ml-auto flex items-center gap-x-5">
+    <div class="ml-auto flex items-center {{ 'gap-x-3 sm:gap-x-5' if compatta else 'gap-x-5' }}">
       <button type="button" id="tasto-tema" onclick="cambiaTema()" title="Cambia tema solo su questo dispositivo"
-              class="barra-link text-sm whitespace-nowrap"></button>
+              class="barra-link text-sm whitespace-nowrap" data-breve="{{ '1' if compatta else '' }}"></button>
       {% if not request.state.is_local and request.url.path != '/accesso' %}
       {% if request.state.session %}<span class="text-xs text-slate-400 whitespace-nowrap hidden sm:inline"
             title="Account con cui questo dispositivo è collegato">{{ request.state.session.username }}</span>{% endif %}
@@ -72,7 +75,14 @@
   <script>
   function etichettaTema() {
     const scuro = document.documentElement.classList.contains('scuro');
-    document.getElementById('tasto-tema').textContent = scuro ? 'Tema chiaro' : 'Tema scuro';
+    // Sulla barra compatta degli altri dispositivi, su schermi stretti solo «Scuro»/«Chiaro»
+    const tasto = document.getElementById('tasto-tema');
+    const breve = scuro ? 'Chiaro' : 'Scuro';
+    if (tasto.dataset.breve) {
+      tasto.innerHTML = `<span class="sm:hidden">${breve}</span><span class="hidden sm:inline">Tema ${breve.toLowerCase()}</span>`;
+    } else {
+      tasto.textContent = 'Tema ' + breve.toLowerCase();
+    }
   }
   function cambiaTema() {
     const scuro = document.documentElement.classList.toggle('scuro');

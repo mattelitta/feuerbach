@@ -316,6 +316,8 @@ memorizzata nel browser. La scala parte **automatica** in base alla larghezza de
 tablet, 3 su computer e proiettori, e cambia se si gira il telefono); con − e + si sceglie a mano, «Auto» torna a
 quella automatica.
 
+Gli account delle squadre hanno nella stessa barra il tasto **«← Torna all'inserimento»**.
+
 - Va **abilitato** nei parametri della gara («Display pubblico abilitato»). Spento, l'account del display
   pubblico non entra (e i suoi dispositivi vengono scollegati) e le squadre vedono solo l'inserimento.
 - In **Regia** si scelgono le schermate tra cui si può scegliere (predefinite: classifica, valori dei problemi,
