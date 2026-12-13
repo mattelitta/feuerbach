@@ -396,9 +396,18 @@
 </div>
 
 <script>
-// Dopo un'aggiunta si torna su #squadre o #problemi: cursore sul nome della prossima voce.
+// Dopo un'aggiunta si torna su #squadre o #problemi: cursore sul nome della prossima voce (il campo dopo il
+// numero, già compilato con il successivo libero). Va messo dopo il caricamento: quando scorre fino a #squadre
+// il browser toglie il cursore a chi lo aveva già, quindi un focus() durante la lettura della pagina si perdeva.
 const campoNome = {'#squadre': 'nuova-squadra-nome', '#problemi': 'nuovo-problema-nome'}[location.hash];
-if (campoNome) document.getElementById(campoNome).focus();
+if (campoNome) {
+  const metti = () => {
+    const campo = document.getElementById(campoNome);
+    if (document.activeElement !== campo) campo.focus({preventScroll: true});
+  };
+  if (document.readyState === 'complete') setTimeout(metti, 0);
+  else window.addEventListener('load', () => setTimeout(metti, 0), {once: true});
+}
 
 // Importazione da un foglio di calcolo: l'anteprima la calcola il server, con le stesse regole dell'applicazione.
 function importa() {

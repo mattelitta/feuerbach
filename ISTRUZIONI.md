@@ -120,6 +120,10 @@ Si inseriscono in **Modifica parametri** (non nella pagina della gara, per non t
 gara). Una squadra può essere **ospite**: gareggia ma sta in fondo alla classifica e non influenza le altre
 (vedi [Ospiti](#ospiti)).
 
+Per inserirle una alla volta: il numero è già compilato con il successivo libero; si scrive il nome (e la città
+o la risposta) e si preme **Invio**. Dopo ogni aggiunta il cursore torna sul nome della voce successiva, così si
+può continuare a scrivere senza usare il mouse.
+
 Per inserirne molte insieme c'è la sezione **Importa da un foglio di calcolo**: si incollano le righe copiate
 da Excel o LibreOffice (o separate da «;» o «,»), si controlla l'anteprima riga per riga (nuove, aggiornate,
 da correggere) e si conferma. Se c'è un errore non viene salvato nulla.

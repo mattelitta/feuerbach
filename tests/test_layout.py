@@ -179,6 +179,29 @@ try:
         verifica_finestra(finestre, stato, "/admin/gara/1/modifica", "modifica problema",
                           "openEditProb(1, 1, 'Algebra', '0042')", "#modal-prob", "#modal-prob > div")
 
+        # Aggiunte in serie: dopo Invio il cursore torna sul nome della prossima squadra / del prossimo problema
+        # (il browser lo toglieva scorrendo fino a #squadre, se messo durante la lettura della pagina)
+        p = pagine[1280]
+        apri(p, "/admin/gara/1/modifica")
+        p.fill("#nuova-squadra-nome", "Squadra aggiunta con Invio")
+        with p.expect_navigation():
+            p.press("#nuova-squadra-nome", "Enter")
+        p.wait_for_timeout(300)
+        attivo = p.evaluate("document.activeElement.id")
+        p.keyboard.type("Seconda squadra con Invio")
+        with p.expect_navigation():
+            p.keyboard.press("Enter")
+        check("dopo l'aggiunta di una squadra il cursore è sul nome della prossima (si scrive subito la successiva)",
+              attivo == "nuova-squadra-nome" and db("SELECT COUNT(*) FROM teams WHERE name='Seconda squadra con Invio'")[0][0] == 1,
+              attivo)
+        p.fill("#nuovo-problema-nome", "Problema aggiunto con Invio")
+        p.fill("input[name=answer]", "77")
+        with p.expect_navigation():
+            p.press("input[name=answer]", "Enter")
+        p.wait_for_timeout(300)
+        attivo = p.evaluate("document.activeElement.id")
+        check("dopo l'aggiunta di un problema il cursore è sul nome del prossimo", attivo == "nuovo-problema-nome", attivo)
+
         stato = "in corso"
         req("/admin/gara/1/avvia", {})
         for squadra in range(1, 13):
