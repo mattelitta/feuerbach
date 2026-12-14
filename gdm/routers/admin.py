@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -97,7 +98,7 @@ async def admin_home(request: Request, db: Session = Depends(get_db)):
     sessioni = db.query(AccessSession).order_by(AccessSession.last_seen.desc()).all()
     account = {a.id: a for a in db.query(Account)}
     gare = {c.id: c for c in tutte}
-    return templates.TemplateResponse("admin/home.html", {
+    return templates.TemplateResponse(request, "admin/home.html", {
         "request": request, "comps": comps, "archiviate": len(tutte) - len(comps), "local_ip": auth.get_local_ip(),
         "https_port": getattr(request.app.state, "https_port", None) or 8443,
         "impronta": tls.fingerprint(),
@@ -138,19 +139,19 @@ async def admin_archivio_pagina(request: Request, db: Session = Depends(get_db))
     """Gare archiviate (linkate in fondo alla home Admin)."""
     require_localhost(request)
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if c.is_archived()]
-    return templates.TemplateResponse("admin/archivio.html", {
+    return templates.TemplateResponse(request, "admin/archivio.html", {
         "request": request, "comps": comps,
         "firma": firma.elenco(db), "firma_url": "/admin/api/firma",
     })
 
 
 @router.post("/password-accesso")
-async def admin_password_accesso(request: Request, password: str = Form(...), db: Session = Depends(get_db)):
+async def admin_password_accesso(request: Request, password: str = Form(""), db: Session = Depends(get_db)):
     require_localhost(request)
-    if len(password) < auth.MIN_PASSWORD:
-        return _torna_alla_home(errore=f"La password deve avere almeno {auth.MIN_PASSWORD} caratteri.")
+    if problema := auth.problema_password(password):
+        return _torna_alla_home(errore=problema)
     gia = auth.password_is_set(db)
-    auth.set_password(db, password)
+    await asyncio.to_thread(auth.set_password, db, password)  # PBKDF2 (lento apposta) fuori dal ciclo del server
     return _torna_alla_home(esito="Password cambiata: tutti i dispositivi devono rifare l'accesso." if gia
                             else "Password impostata.")
 
@@ -189,7 +190,7 @@ async def admin_sblocca(request: Request):
 async def admin_crea_form(request: Request):
     require_localhost(request)
     # anno di oggi nell'esempio del nome ("Gara a squadre 2026"), non uno fisso che invecchia
-    return templates.TemplateResponse("admin/crea.html", {"request": request, "anno": datetime.now().year})
+    return templates.TemplateResponse(request, "admin/crea.html", {"request": request, "anno": datetime.now().year})
 
 
 def _qualificate(qualificazione: str, num_qualified: str) -> int:
@@ -227,7 +228,7 @@ def _punteggio_iniziale(valore: str) -> int | None:
 @router.post("/crea")
 async def admin_crea(
     request: Request,
-    name: str = Form(...),
+    name: str = Form(""),
     date: str = Form(""),
     initial_value: int = Form(40),
     starting_score: str = Form(""),
@@ -301,7 +302,7 @@ async def admin_gara(request: Request, comp_id: int, db: Session = Depends(get_d
     if not comp.is_archived():
         account.assicura_pubblico(db, comp)  # gare create prima degli account
     from gdm import dati
-    return templates.TemplateResponse("admin/gara.html", {
+    return templates.TemplateResponse(request, "admin/gara.html", {
         "request": request, "comp": comp, "tabelle_dati": dati.TABELLE,
         "account_squadre": [a for a in comp.accounts if a.kind == auth.KIND_SQUADRE],
         "squadre_senza_account": len(comp.teams) - len(account.squadre_coperte(comp) & {t.id for t in comp.teams}),
@@ -318,14 +319,14 @@ async def admin_modifica_form(request: Request, comp_id: int, db: Session = Depe
     comp = db.get(Competition, comp_id)
     if not comp:
         raise HTTPException(status_code=404)
-    return templates.TemplateResponse("admin/modifica.html", {"request": request, "comp": comp})
+    return templates.TemplateResponse(request, "admin/modifica.html", {"request": request, "comp": comp})
 
 
 @router.post("/gara/{comp_id}/modifica")
 async def admin_modifica(
     request: Request,
     comp_id: int,
-    name: str = Form(...),
+    name: str = Form(""),
     date: str = Form(""),
     initial_value: int = Form(40),
     starting_score: str = Form(""),
@@ -578,7 +579,7 @@ async def admin_avanza_tempo(
 
 @router.post("/gara/{comp_id}/ripresa")
 async def admin_ripresa(
-    request: Request, comp_id: int, azione: str = Form(...),
+    request: Request, comp_id: int, azione: str = Form(""),
     minutes: str = Form(""), seconds: str = Form(""), torna: str = Form("gara"),
     db: Session = Depends(get_db),
 ):
@@ -672,7 +673,7 @@ async def admin_aggiungi_squadra(
     request: Request,
     comp_id: int,
     number: int = Form(...),
-    name: str = Form(...),
+    name: str = Form(""),
     city: str = Form(""),
     is_guest: bool = Form(False),
     db: Session = Depends(get_db),
@@ -695,7 +696,7 @@ async def admin_modifica_squadra(
     comp_id: int,
     team_id: int,
     number: int = Form(...),
-    name: str = Form(...),
+    name: str = Form(""),
     city: str = Form(""),
     is_guest: bool = Form(False),
     db: Session = Depends(get_db),
@@ -819,8 +820,8 @@ async def admin_aggiungi_problema(
     request: Request,
     comp_id: int,
     number: int = Form(...),
-    name: str = Form(...),
-    answer: str = Form(...),
+    name: str = Form(""),
+    answer: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -842,8 +843,8 @@ async def admin_modifica_problema(
     comp_id: int,
     prob_id: int,
     number: int = Form(...),
-    name: str = Form(...),
-    answer: str = Form(...),
+    name: str = Form(""),
+    answer: str = Form(""),
     db: Session = Depends(get_db),
 ):
     require_localhost(request)
@@ -1013,7 +1014,7 @@ async def admin_vista(request: Request, comp_id: int, view: str, scala: int = 3,
     comp = db.get(Competition, comp_id)
     if not comp or view not in VISTE_ADMIN:
         raise HTTPException(status_code=404)
-    return templates.TemplateResponse("display/viewer.html", {
+    return templates.TemplateResponse(request, "display/viewer.html", {
         "request": request, "comp": comp, "titolo": f"{VISTE_ADMIN[view]} (Admin)",
         "api_url": f"/admin/api/gara/{comp_id}/vista/{view}/stato?scala={_scala(scala)}",
     })

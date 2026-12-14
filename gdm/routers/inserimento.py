@@ -32,7 +32,7 @@ async def inserimento_home(request: Request, db: Session = Depends(get_db)):
     if not acc.completo:  # un account di gara va dritto alla sua gara
         return RedirectResponse(f"/inserimento/{acc.competition_id}", status_code=303)
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if not c.is_archived()]
-    return templates.TemplateResponse("inserimento/home.html", {
+    return templates.TemplateResponse(request, "inserimento/home.html", {
         "request": request, "comps": comps, "firma": firma.elenco(db), "firma_url": "/inserimento/api/firma",
     })
 
@@ -184,7 +184,7 @@ async def inserimento_main(request: Request, comp_id: int, db: Session = Depends
     teams = sorted((t for t in comp.teams if acc.squadra(t.id)), key=lambda t: t.number)
     problems = sorted(comp.problems, key=lambda p: p.number)
     default = _problema_jolly_predefinito(comp)
-    return templates.TemplateResponse("inserimento/main.html", {
+    return templates.TemplateResponse(request, "inserimento/main.html", {
         "request": request,
         "comp": comp,
         "teams": teams,
@@ -232,8 +232,8 @@ async def inserimento_jolly_mancanti(request: Request, comp_id: int, db: Session
 async def inserimento_jolly(
     request: Request,
     comp_id: int,
-    team_number: str = Form(...),
-    problem_number: str = Form(...),
+    team_number: str = Form(""),
+    problem_number: str = Form(""),
     db: Session = Depends(get_db),
 ):
     acc = auth.accesso(request)
@@ -271,9 +271,9 @@ async def inserimento_jolly(
 async def inserimento_soluzione(
     request: Request,
     comp_id: int,
-    team_number: str = Form(...),
-    problem_number: str = Form(...),
-    answer: str = Form(...),
+    team_number: str = Form(""),
+    problem_number: str = Form(""),
+    answer: str = Form(""),
     db: Session = Depends(get_db),
 ):
     acc = auth.accesso(request)
@@ -359,7 +359,7 @@ async def inserimento_consegne(
         voci += [((a.game_seconds_at, 1, a.created_at), "avanzamento", None, a) for a in comp.time_adjustments]
     crescente = ordine == "crescente"
     voci.sort(key=lambda v: v[0], reverse=not crescente)
-    return templates.TemplateResponse("inserimento/consegne.html", {
+    return templates.TemplateResponse(request, "inserimento/consegne.html", {
         "request": request,
         "comp": comp,
         "voci": [v[1:] for v in voci],
@@ -411,7 +411,7 @@ async def inserimento_modifica_form(
         raise HTTPException(status_code=404)
     teams = sorted(comp.teams, key=lambda t: t.number)
     problems = sorted(comp.problems, key=lambda p: p.number)
-    return templates.TemplateResponse("inserimento/modifica_consegna.html", {
+    return templates.TemplateResponse(request, "inserimento/modifica_consegna.html", {
         "request": request,
         "comp": comp,
         "sub": sub,
@@ -434,7 +434,7 @@ async def inserimento_modifica_consegna(
     sub_id: int,
     team_id: int = Form(...),
     problem_id: int = Form(...),
-    answer: str = Form(...),
+    answer: str = Form(""),
     db: Session = Depends(get_db),
 ):
     _solo_correzioni(request)
@@ -470,7 +470,7 @@ async def inserimento_aggiungi_consegna(
     comp_id: int,
     team_id: int = Form(...),
     problem_id: int = Form(...),
-    answer: str = Form(...),
+    answer: str = Form(""),
     minutes: str = Form(""),
     seconds: str = Form(""),
     db: Session = Depends(get_db),

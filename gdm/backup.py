@@ -388,13 +388,29 @@ def prepara(sorgente: Path) -> str:
     return codice
 
 
+LIMITE_VALORE = 32 * 1024 * 1024  # byte al massimo per un testo o un dato (i loghi sono al più 5 MB)
+
+
+def _difese(conn):
+    """Connessione SQLite a un file che arriva da fuori ("Defense against the dark arts" di sqlite.org): nessun
+    valore oltre LIMITE_VALORE (un vincolo CHECK come length(hex(zeroblob(200000000))) faceva allocare ~1 GB
+    durante l'aggiornamento del file), schema non fidato, controllo delle celle, niente mmap, modalità difensiva."""
+    conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, LIMITE_VALORE)
+    conn.execute("PRAGMA trusted_schema = OFF")
+    conn.execute("PRAGMA cell_size_check = ON")
+    conn.execute("PRAGMA mmap_size = 0")
+    if hasattr(conn, "setconfig"):
+        conn.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+    return conn
+
+
 def _controlla_e_aggiorna(p: Path):
     from gdm import migrations
     with open(p, "rb") as f:
         if f.read(16) != b"SQLite format 3\x00":
             raise ErroreImportazione("Il file non è un backup di Feuerbach (non è un database).")
     try:
-        conn = sqlite3.connect(p)
+        conn = _difese(sqlite3.connect(p))
         try:
             estranei = _codice_nel_file(conn)  # prima di ogni altra lettura
             ok = "ok" if estranei else conn.execute("PRAGMA quick_check").fetchone()[0]
@@ -419,7 +435,9 @@ def _controlla_e_aggiorna(p: Path):
         from sqlalchemy import create_engine
         from gdm.database import Base
         from gdm import models  # noqa: F401
+        from sqlalchemy import event
         e = create_engine(f"sqlite:///{p.as_posix()}")
+        event.listen(e, "connect", lambda connessione, _record: _difese(connessione))
         try:
             migrations.run(e, p, lambda: Base.metadata.create_all(bind=e), fai_backup=False)
         except Exception as ex:
@@ -500,7 +518,7 @@ def _tempo_nel_file(riga: dict, meta: dict) -> float:
 def analizza(p: Path, db) -> tuple[list[GaraNelFile], dict]:
     """Gare contenute in un file in attesa, con gli eventuali conflitti con quelle presenti."""
     from gdm.models import Competition, Submission
-    conn = sqlite3.connect(p)
+    conn = _difese(sqlite3.connect(p))
     live = sqlite3.connect(DB_PATH)
     try:
         meta = _meta(conn)
@@ -594,7 +612,7 @@ def importa(codice: str, scelte: dict[int, str], db) -> EsitoImportazione:
     db.close()  # la sessione non deve tenere aperta una transazione sul database mentre lo si modifica
 
     adesso = datetime.utcnow()
-    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn = _difese(sqlite3.connect(DB_PATH, timeout=30))  # con il file importato collegato (ATTACH)
     try:
         conn.execute("ATTACH DATABASE ? AS f", (str(p),))
         conn.execute("BEGIN IMMEDIATE")

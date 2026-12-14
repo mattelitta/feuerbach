@@ -238,8 +238,8 @@ check("gare nuove: display pubblico spento (va acceso apposta)",
 check("un'altra gara: niente", r(sq, "/inserimento/2")[0] == 403 and r(sq, "/inserimento/2/stato")[0] == 403)
 
 # --- l'account admin può tutto, sempre ---
-req("/admin/password-accesso", {"password": "password-admin"})
-ad, st, loc = entra("admin", "password-admin")
+req("/admin/password-accesso", {"password": "chiave dello staff 2026"})
+ad, st, loc = entra("admin", "chiave dello staff 2026")
 check("admin: altri display e altre gare", r(ad, f"/display/1/schermo/{sala}")[0] == 200 and r(ad, "/inserimento/2")[0] == 200)
 req("/admin/gara/1/termina", {})
 check("a gara terminata la squadra non inserisce più, l'admin sì (consegna in ritardo)",
@@ -276,7 +276,7 @@ check("gli account della gara sono nel backup definitivo, non nel file esportato
 # --- archiviazione: gli account della gara smettono di funzionare ---
 req("/admin/gara/1/archivio", {"archiviata": "1"})
 check("gara archiviata: dispositivi delle squadre fuori e accesso rifiutato (l'admin resta)",
-      r(sq, "/inserimento/1")[0] == 303 and entra(u1, nuova)[1] == 401 and entra("admin", "password-admin")[1] == 303)
+      r(sq, "/inserimento/1")[0] == 303 and entra(u1, nuova)[1] == 401 and entra("admin", "chiave dello staff 2026")[1] == 303)
 
 # --- ripristino di un backup con gli account: ricollegati alle squadre nuove, nomi utente non ripetuti ---
 loc = req("/admin/backup/ripristina", {"f": finale.relative_to(B.BACKUP_DIR).as_posix()})[1].get("location", "")

@@ -42,8 +42,8 @@ I dati sono in `Documenti\Gare di Mate`.
 
 ## Una gara in breve
 
-1. **Admin**: crea la gara, inserisce squadre e problemi, imposta la password di admin e, se servono, gli
-   account delle squadre (pagina **Accessi**).
+1. **Admin**: crea la gara, inserisce squadre e problemi, imposta la password di admin (almeno 15 caratteri,
+   per esempio tre o quattro parole) e, se servono, gli account delle squadre (pagina **Accessi**).
 2. **Dispositivi**: si collegano all'indirizzo mostrato dall'Admin con un account; i display si assegnano in
    **Regia**.
 3. **Avvio**: «Prepara l'avvio…» → «Avvia ora».
@@ -62,6 +62,8 @@ python tests/run.py --completa   # suite completa, prima di una versione
 ```
 
 Struttura del progetto, test, stile, logo e creazione dell'installer: [Per chi sviluppa](ISTRUZIONI.md#12-per-chi-sviluppa).
+Le versioni in `requirements.txt` correggono problemi di sicurezza noti delle librerie: per l'installer usare
+quelle, con Python 3.14.6 o successivo.
 
 ## Licenza
 

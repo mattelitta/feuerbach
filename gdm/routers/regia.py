@@ -34,7 +34,7 @@ MESSAGGIO_TITOLO_MAX, MESSAGGIO_TESTO_MAX = 120, 600
 async def regia_home(request: Request, db: Session = Depends(get_db)):
     # come per inseritori e display, le gare archiviate non compaiono
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if not c.is_archived()]
-    return templates.TemplateResponse("regia/home.html", {
+    return templates.TemplateResponse(request, "regia/home.html", {
         "request": request, "comps": comps, "firma": firma.elenco(db), "firma_url": "/admin/api/firma",
     })
 
@@ -48,7 +48,7 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
     if not comp.is_archived():
         account.assicura_pubblico(db, comp)  # gare create prima degli account
     displays = sorted(comp.displays, key=lambda d: d.name)
-    return templates.TemplateResponse("regia/main.html", {
+    return templates.TemplateResponse(request, "regia/main.html", {
         "request": request,
         "comp": comp,
         "displays": displays,
@@ -70,7 +70,7 @@ async def regia_main(request: Request, comp_id: int, db: Session = Depends(get_d
 
 @router.post("/{comp_id}/display/aggiungi")
 async def regia_aggiungi_display(
-    request: Request, comp_id: int, name: str = Form(...), db: Session = Depends(get_db)
+    request: Request, comp_id: int, name: str = Form(""), db: Session = Depends(get_db)
 ):
     comp = db.get(Competition, comp_id)
     if not comp:
@@ -101,7 +101,7 @@ async def regia_set_vista(
     request: Request,
     comp_id: int,
     display_id: int,
-    view: str = Form(...),
+    view: str = Form(""),
     db: Session = Depends(get_db),
 ):
     comp = db.get(Competition, comp_id)

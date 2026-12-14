@@ -56,7 +56,7 @@ async def _scarica_temporaneo(crea, nome: str) -> FileResponse:
 async def pagina(request: Request, db: Session = Depends(get_db)):
     _solo_locale(request)
     gare = db.query(Competition).order_by(Competition.created_at.desc()).all()
-    return templates.TemplateResponse("admin/backup.html", {
+    return templates.TemplateResponse(request, "admin/backup.html", {
         "request": request, "elenco": backup.elenco(), "gare": gare, "cartella": backup.BACKUP_DIR,
         "recenti": backup.RECENTI, "quarto": backup.QUARTO_D_ORA,
     })
@@ -137,7 +137,7 @@ async def scelte(request: Request, codice: str, db: Session = Depends(get_db)):
         gare, meta = await asyncio.to_thread(backup.analizza, backup.file_in_attesa(codice), db)
     except backup.ErroreImportazione as e:
         return _torna(errore=str(e))
-    return templates.TemplateResponse("admin/importa.html", {
+    return templates.TemplateResponse(request, "admin/importa.html", {
         "request": request, "codice": codice, "gare": gare, "meta": meta,
         "creato": _ora_locale(meta.get("creato_utc")),
     })
