@@ -498,7 +498,10 @@ pip install -r requirements.txt
   (Starlette ≥ 1.3, python-multipart ≥ 0.0.27, Jinja2 3.1.6, Pillow 13): aggiornarle con
   `python -m pip install -r requirements.txt` prima di costruire l'installer.
 - Per l'installer usare Python 3.14.6 o successivo: dalla 3.14.6 include OpenSSL 3.5 (la 3.0 non riceve più
-  correzioni dal 7 settembre 2026) e un SQLite più recente.
+  correzioni dal 7 settembre 2026). Con il Python install manager: `py install 3.14` installa l'ultima 3.14 (che
+  diventa quella di `py`), poi `py -m pip install -r requirements.txt -r requirements-dev.txt pyinstaller`.
+  SQLite resta la 3.50.4 anche nella 3.14.11: le difese del programma sui file importati (vedi
+  [Sicurezza](#10-sicurezza)) restano necessarie.
 - `python tests/setup_test.py` crea una gara di prova (3 squadre + 1 ospite, 4 problemi, 10 minuti) in `dati/`.
 
 ### Struttura
