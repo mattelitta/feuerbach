@@ -195,6 +195,13 @@ smettono di funzionare quando la gara viene archiviata. Sono nei backup della ga
   riavviando il programma e si toglie con «Sblocca» nell'elenco **Dispositivi bloccati**, dove compaiono anche gli
   indirizzi bloccati in automatico per troppi tentativi errati. Con la pulizia dopo 24 ore senza attività i blocchi
   dell'Admin si azzerano (alla gara successiva il router può dare quell'indirizzo a un altro dispositivo).
+- **Blocco automatico delle richieste costruite apposta**: un dispositivo viene bloccato subito, come con «Blocca»,
+  se manda richieste che un browser usando le pagine del programma non manda mai: indirizzi con «\» o caratteri di
+  controllo, percorsi di rete, un nome di server costruito male, dalla rete moduli con file, con «;», con decine di
+  campi o più grandi di 16 KB. Viene bloccato anche chi cerca pagine che non esistono (20 in 5 minuti: sono
+  programmi che esplorano). Nell'elenco dei bloccati compare il motivo; si sblocca con «Sblocca». Password
+  sbagliate, nomi di server sconosciuti e moduli inviati da altri siti invece non bloccano il dispositivo: possono
+  capitare anche a chi è in buona fede.
 - **Dopo 24 ore senza attività** dei dispositivi la password di admin viene cancellata e tutti vengono
   scollegati, anche se il programma è rimasto spento. La home Admin mostra quando succederà; per la gara
   successiva se ne imposta una nuova. Gli account delle gare non cambiano.

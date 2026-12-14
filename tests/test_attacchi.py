@@ -425,12 +425,17 @@ check("richiesta enorme (8 MB) alla pagina di accesso, senza essere entrati: rif
       f"{st} in {time.time() - t0:.1f} s")
 st = grande("/accesso", 8 * 1024 * 1024, chunked=True)
 check("...anche inviata a pezzi senza Content-Length", st in (413, "chiusa"), str(st))
+home = req("/admin/")[2]
+check("richieste costruite apposta: il dispositivo viene bloccato in automatico, con il motivo",
+      r(opener(), "/accesso")[0] == 403 and "Bloccato in automatico" in home and "richiesta troppo grande" in home)
+req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
 st, _, _ = r(opener(), "/accesso", {"username": "x", "password": "y", "next": "/"})
-check("una richiesta normale passa ancora", st == 401)
+check("sbloccato dall'Admin: una richiesta normale passa ancora", st == 401)
 for _ in range(3):
     grande("/accesso", 200 * 1024)
-eventi = req("/admin/")[2].count("richiesta troppo grande")
+eventi = req("/admin/")[2].count("richiesta rifiutata (richiesta troppo grande")
 check("richieste troppo grandi segnalate tra gli eventi una volta al minuto (non riempiono l'elenco)", eventi == 1, str(eventi))
+req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
 
 # redirect dopo l'accesso: solo pagine del server, nessuna intestazione aggiunta
 for nxt in ("//attaccante.example/", "/\\attaccante.example", "https://attaccante.example", "/%5Cattaccante.example",
@@ -488,6 +493,12 @@ for path in ("/inserimento/1/../../admin/", "/inserimento/%2e%2e/admin/", "/disp
     st, h, corpo = r(sq, path)
     check(f"percorso con «..» ({path}): niente Admin né file del programma",
           st in (303, 400, 403, 404) and "Nuova gara" not in corpo and "pbkdf2" not in corpo, str(st))
+# "..%5c" è un «\\»: nessun browser lo manda, quindi il dispositivo è stato bloccato in automatico (e scollegato)
+check("percorsi costruiti apposta: dispositivo bloccato in automatico e scollegato",
+      r(opener(), "/accesso")[0] == 403 and r(sq, "/inserimento/1")[0] == 403)
+req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
+sq, st = entra(u1, p1)
+check("sbloccato dall'Admin: la squadra rientra", st == 303)
 
 st, _, _ = r(sq, "/inserimento/1/soluzione", {"team_number": "01", "problem_number": "01", "answer": "４２"})
 check("risposta con cifre non ASCII (４２) rifiutata come non valida",

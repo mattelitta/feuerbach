@@ -107,6 +107,16 @@ UNC = "/static/%5C%5C192.0.2.1%5Ccondivisa%5Cfile.css"
 collegamenti_smb = []
 
 
+def bloccato_e_sblocca(motivo: str) -> bool:
+    """Il dispositivo simulato è stato bloccato in automatico (pagina di blocco, motivo nella home Admin)?
+    Poi lo sblocca dal computer server, per le prove che seguono."""
+    st = https_grezza("GET", "/accesso")[0]
+    home = req("/admin/")[2]
+    ok = st == 403 and "Bloccato in automatico" in home and motivo in home
+    req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
+    return ok and https_grezza("GET", "/accesso")[0] == 200
+
+
 def osserva_smb(fine: threading.Event):
     while not fine.is_set():
         out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True).stdout
@@ -124,6 +134,8 @@ osservatore.join()
 visti = sorted({" ".join(c[1:]) for c in collegamenti_smb if c})
 check("/static con un percorso UNC, senza password: nessun collegamento SMB verso un altro computer, risposta subito",
       not visti and st in (400, 404) and durata < 2, f"stato {st} in {durata:.1f} s, collegamenti SMB: {visti[:3]}")
+check("...e il dispositivo che l'ha mandato è bloccato in automatico (fino allo sblocco dell'Admin)",
+      bloccato_e_sblocca("caratteri di controllo"))
 
 # 45 richieste così insieme: i thread del server (40) restano occupati e si fermano tutte le pagine
 # (indirizzi diversi: Windows ricorda per un po' i computer che non rispondono)
@@ -142,6 +154,7 @@ for t in richieste:
     t.join()
 check("45 percorsi UNC insieme: le pagine del computer server rispondono ancora subito (thread non esauriti)",
       attesa_admin < 2, f"pagina Admin dopo {attesa_admin:.1f} s")
+req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
 
 # ============================================================================================
 # 2. Host con un percorso (BadHost, CVE-2026-48710, Starlette < 1.0.1): il controllo d'accesso legge
@@ -151,6 +164,7 @@ for vero in ("/openapi.json", "/docs", "/"):
     st, corpo, _ = https_grezza("GET", vero, headers={"Host": f"{REMOTE_IP}:{TLS_PORT}/static/x?"})
     check(f"Host «{REMOTE_IP}:{TLS_PORT}/static/x?» e percorso {vero}, senza password: rifiutato",
           st in (400, 401, 403, 303) and b"openapi" not in corpo and b"swagger" not in corpo.lower(), f"stato {st}")
+    check(f"...e il dispositivo è bloccato in automatico ({vero})", bloccato_e_sblocca("intestazione Host"))
 st, corpo, _ = https_grezza("GET", "/openapi.json")
 check("...e senza trucchi /openapi.json chiede l'accesso", st in (303, 401, 403, 404))
 
@@ -162,11 +176,16 @@ FORM = {"Content-Type": "application/x-www-form-urlencoded", "Origin": REMOTE}
 # 3a. Migliaia di campi: separati da ";" (CVE-2026-53539, python-multipart < 0.0.27: per ogni campo cerca "&"
 #     fino alla fine) o da "&". Con 31000 campi (60 KB) il server restava fermo 0,1-0,3 s a ogni invio.
 with Sonda() as s:
-    stati = [https_grezza("POST", "/accesso", b"username=" + sep * 7000, FORM)[0] for sep in (b"a;", b"a&")]
+    stati, bloccati = [], []
+    for sep in (b"a;", b"a&"):
+        stati.append(https_grezza("POST", "/accesso", b"username=" + sep * 7000, FORM)[0])
+        bloccati.append(bloccato_e_sblocca("modulo non valido"))
     grande = https_grezza("POST", "/accesso", b"username=" + b"a;" * 31000, FORM)[0]
+    bloccati.append(bloccato_e_sblocca("richiesta troppo grande"))
 check("moduli di accesso con 7000 campi (separati da «;» o da «&») rifiutati (400) e oltre 16 KB (413), "
       "senza fermare il server", stati == [400, 400] and grande == 413 and s.massima < 0.1,
       f"stati {stati} e {grande}, attesa massima delle altre pagine {s.massima:.2f} s")
+check("...e ogni volta il dispositivo è bloccato in automatico", all(bloccati), str(bloccati))
 
 # 3b. Multipart con migliaia di righe vuote prima del confine (CVE-2024-53981, python-multipart < 0.0.18):
 #     ogni byte scartato è una riga nel registro
@@ -181,6 +200,16 @@ cresciuto = (LOG.stat().st_size if LOG.exists() else 0) - prima
 check("modulo multipart con 60 KB di righe vuote: rifiutato, registro e server tranquilli",
       st in (400, 413, 415) and cresciuto < 20_000 and s.massima < 0.5,
       f"stato {st}, registro +{cresciuto // 1024} KB, attesa massima {s.massima:.2f} s")
+check("...e il dispositivo è bloccato in automatico", bloccato_e_sblocca("invio di file"))
+
+# 3c. Esplorazione: tante pagine che non esistono (/.env, /wp-admin…) dallo stesso dispositivo
+cercate = [f"/{p}" for p in (".env", "wp-admin/", "wp-login.php", ".git/config", "phpmyadmin/", "admin.php",
+                             "config.json", "backup.zip", "server-status", "actuator/env")] * 2
+stati = [https_grezza("GET", p)[0] for p in cercate]
+check(f"{len(cercate)} pagine inesistenti di seguito (esplorazione automatica): dispositivo bloccato in automatico",
+      bloccato_e_sblocca("pagine inesistenti") and 404 not in stati[:5], str(stati[-3:]))
+stati = [https_grezza("GET", "/apple-touch-icon-precomposed.png")[0] for _ in range(3)]
+check("qualche pagina inesistente (icone cercate dai telefoni): nessun blocco", https_grezza("GET", "/accesso")[0] == 200)
 
 # ============================================================================================
 # 4. Intestazioni enormi e connessioni lasciate a metà

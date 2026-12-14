@@ -545,11 +545,56 @@ def blocca(db, ip: str, nota: str = "") -> int:
     return n
 
 
+def blocca_automatico(ip: str, motivo: str):
+    """Blocca un indirizzo che ha mandato una richiesta che un browser, usando le pagine del programma, non manda mai
+    (vedi main.py). Come il blocco dell'Admin: resta finché l'Admin non lo sblocca (o fino alla pulizia dopo 24 ore).
+    Mai il computer server, e nessun effetto se l'indirizzo è già bloccato."""
+    if not ip or ip in LOOPBACK or bloccato(ip):
+        return
+    db = SessionLocal()
+    try:
+        _carica_bloccati(db)[ip] = {"quando": datetime.utcnow().isoformat(timespec="seconds"), "nota": "",
+                                    "automatico": True, "motivo": motivo[:120]}
+        db.query(AccessSession).filter(AccessSession.ip == ip).delete()
+        _salva_bloccati(db)
+    finally:
+        db.close()
+    _sessions.clear()
+    events.add(f"{ip}: bloccato in automatico ({motivo})")
+
+
+class EsploratoreDiPagine:
+    """Chi cerca pagine che non esistono (/.env, /wp-admin…): oltre MAX risposte 404 in FINESTRA secondi dallo stesso
+    indirizzo è un'esplorazione automatica. Qualche 404 capita anche ai browser veri (icone cercate dagli iPhone)."""
+    MAX, FINESTRA = 20, 300
+
+    def __init__(self):
+        self._visti: dict[str, deque] = {}
+
+    def non_trovata(self, ip: str) -> bool:
+        """Registra un 404; True se l'indirizzo ha superato il limite."""
+        adesso = time.monotonic()
+        if len(self._visti) > 10000:
+            self._visti.clear()
+        q = self._visti.setdefault(ip, deque())
+        q.append(adesso)
+        while q and q[0] < adesso - self.FINESTRA:
+            q.popleft()
+        return len(q) >= self.MAX
+
+    def dimentica(self, ip: str):
+        self._visti.pop(ip, None)
+
+
+esploratore = EsploratoreDiPagine()
+
+
 def sblocca(db, ip: str) -> bool:
     """Toglie il blocco dell'Admin e quello automatico per i tentativi errati. False se non c'era nessun blocco."""
     trovato = _carica_bloccati(db).pop(ip, None) is not None
     if trovato:
         _salva_bloccati(db)
+    esploratore.dimentica(ip)
     trovato = limiter.sblocca(ip) or trovato
     if trovato:
         events.add(f"{ip}: sbloccato dall'Admin")

@@ -51,11 +51,13 @@
   </div>
 </div>
 
+{% set bloccati_auto = bloccati|map(attribute=1)|selectattr('automatico')|list %}
 <details id="sicurezza" class="bg-white rounded-lg border mb-6 scroll-mt-4"
-         {% if request.query_params.get('esito') or request.query_params.get('errore') or blocchi %}open{% endif %}>
+         {% if request.query_params.get('esito') or request.query_params.get('errore') or blocchi or bloccati_auto %}open{% endif %}>
   <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center gap-2">
     <span class="font-semibold">Dispositivi collegati ({{ sessioni|length }})</span>
     {% if blocchi %}<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800">Tentativi di accesso bloccati</span>{% endif %}
+    {% if bloccati_auto %}<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800">Dispositivi bloccati in automatico ({{ bloccati_auto|length }})</span>{% endif %}
     <span class="text-xs text-gray-500">Ogni accesso è un dispositivo a sé, da qui si scollega o si blocca</span>
   </summary>
   <div class="px-4 pb-4 space-y-4">
@@ -101,7 +103,7 @@
 
     {# Dispositivi bloccati: dall'Admin (finché non li sblocca) e in automatico per troppi tentativi errati #}
     {% set n_bloccati = bloccati|length + blocchi|length %}
-    <details id="bloccati" class="border rounded-lg {% if blocchi %}border-red-200{% endif %}" {% if blocchi %}open{% endif %}>
+    <details id="bloccati" class="border rounded-lg {% if blocchi or bloccati_auto %}border-red-200{% endif %}" {% if blocchi or bloccati_auto %}open{% endif %}>
       <summary class="px-3 py-2 cursor-pointer select-none text-sm font-semibold">
         Dispositivi bloccati ({{ n_bloccati }})
       </summary>
@@ -115,7 +117,11 @@
           {% for ip, info, quando in bloccati %}
             <tr>
               <td class="py-1.5 pr-3 font-mono">{{ ip }}</td>
-              <td class="py-1.5 pr-3 text-gray-600">Bloccato dall'Admin{% if quando %} alle {{ ora_locale(quando) }}{% endif %}{% if info.nota %} · {{ info.nota }}{% endif %}</td>
+              <td class="py-1.5 pr-3 text-gray-600">
+                {% if info.automatico %}<span class="text-red-800">Bloccato in automatico{% if quando %} alle {{ ora_locale(quando) }}{% endif %}:
+                  {{ info.motivo }}</span>
+                {% else %}Bloccato dall'Admin{% if quando %} alle {{ ora_locale(quando) }}{% endif %}{% if info.nota %} · {{ info.nota }}{% endif %}{% endif %}
+              </td>
               <td class="py-1.5 text-right">
                 <form method="post" action="/admin/dispositivi/sblocca">
                   <input type="hidden" name="ip" value="{{ ip }}">

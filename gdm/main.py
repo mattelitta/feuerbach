@@ -150,6 +150,12 @@ _SECURITY_HEADERS = {
 }
 
 
+def _pagina_esistente(scope) -> bool:
+    """Il percorso corrisponde a una pagina del programma (o a /static, dove il file può comunque mancare)?"""
+    from starlette.routing import Match
+    return any(route.matches(scope)[0] != Match.NONE for route in app.router.routes)
+
+
 @app.middleware("http")
 async def security(request: Request, call_next):
     """Primo controllo di ogni richiesta (è il middleware più esterno).
@@ -163,14 +169,26 @@ async def security(request: Request, call_next):
     scheme, path = request.scope["scheme"], request.scope["path"]
     query = request.scope.get("query_string", b"").decode("latin-1")
     host = _host(request)
-    if host is None or not _allowed_host(host[1]):
+    remoto = not auth.is_local(request)
+    if host is None:
+        # Host costruito male (con un percorso, spazi…): nessun browser lo manda, è il trucco BadHost
+        if remoto:
+            auth.blocca_automatico(auth.client_ip(request), "intestazione Host costruita apposta")
+        return PlainTextResponse("Indirizzo non valido", status_code=400)
+    if not _allowed_host(host[1]):  # nome sconosciuto: può essere un errore di battitura, niente blocco
         return PlainTextResponse("Indirizzo non valido", status_code=400)
     # Nessun indirizzo del programma contiene "\" o caratteri di controllo. In /static niente ":" (flussi NTFS)
     # né "//": su Windows "\\computer\cartella" fa collegare il server in SMB a un altro computer prima di
     # ogni controllo (CVE-2026-48818, Starlette < 1.1.0), con la sua impronta NTLM e un thread fermo a lungo.
+    # I browser trasformano "\" in "/" e non mandano caratteri di controllo: chi li manda costruisce le richieste
+    # apposta, e il dispositivo viene bloccato.
     if "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path):
+        if remoto:
+            auth.blocca_automatico(auth.client_ip(request), "indirizzo con «\\» o caratteri di controllo")
         return PlainTextResponse("Indirizzo non valido", status_code=400)
     if path.startswith("/static/") and (":" in path or "//" in path):
+        if remoto:
+            auth.blocca_automatico(auth.client_ip(request), "percorso di rete o di sistema in /static")
         return PlainTextResponse("Non trovato", status_code=404)
     if scheme == "http" and not auth.is_local(request):
         https_port = getattr(request.app.state, "https_port", None)
@@ -189,6 +207,12 @@ async def security(request: Request, call_next):
             if origin == "null":
                 return PlainTextResponse("Richiesta da un'altra origine rifiutata", status_code=403)
     response = await call_next(request)
+    # Esplorazione: percorsi che non sono pagine del programma (a chi non ha fatto l'accesso si risponde con il
+    # rimando all'accesso, non con 404, quindi conta il percorso e non solo la risposta)
+    if (remoto and (response.status_code == 404 or not _pagina_esistente(request.scope))
+            and auth.esploratore.non_trovata(auth.client_ip(request))):
+        auth.blocca_automatico(auth.client_ip(request),
+                               f"{auth.EsploratoreDiPagine.MAX} pagine inesistenti in pochi minuti (esplorazione)")
     for k, v in _SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
     if not path.startswith("/static/"):
@@ -252,6 +276,9 @@ class LimiteCorpo:
                 self._segnalate.clear()
             self._segnalate[ip] = adesso
             auth.events.add(f"{ip}: richiesta rifiutata ({testo.lower()}, {scope.get('path', '')})")
+        # Le pagine del programma mandano dalla rete solo moduli piccoli, senza file né ";", con pochi campi: chi
+        # manda altro costruisce le richieste apposta (sovraccarico, difetti noti degli analizzatori). Bloccato.
+        auth.blocca_automatico(ip, f"richiesta costruita apposta: {testo.lower()}")
         await PlainTextResponse(testo, status_code=stato, headers={"Connection": "close"})(scope, receive, send)
 
 
