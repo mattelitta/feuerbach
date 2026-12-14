@@ -25,7 +25,7 @@ def fa(ore: float) -> str:
     return (datetime.utcnow() - timedelta(hours=ore)).isoformat(sep=" ")
 
 
-req("/admin/password-accesso", {"password": "una-password-lunga"})
+req("/admin/password-accesso", {"password": "una frase lunga e sicura"})
 attivita = db(f"SELECT value FROM settings WHERE key='{auth.K_ATTIVITA}'")
 home = req("/admin/")[2]
 check("password impostata: l'attività parte da adesso e la home Admin dice quando scadrà",
@@ -50,7 +50,7 @@ check("home Admin: avviso della password cancellata per inattività, da impostar
 st, _, pagina = req("/accesso")
 check("pagina di accesso dei dispositivi: nessuna password impostata", st == 200 and password() is False)
 
-req("/admin/password-accesso", {"password": "un-altra-password"})
+req("/admin/password-accesso", {"password": "un'altra frase sicura 9"})
 check("nuova password: l'avviso sparisce e le 24 ore ripartono",
       password() and not db(f"SELECT 1 FROM settings WHERE key='{auth.K_PULIZIA}'")
       and "Password cancellata il" not in req("/admin/")[2])

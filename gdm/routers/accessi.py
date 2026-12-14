@@ -80,7 +80,7 @@ async def accessi(request: Request, comp_id: int, db: Session = Depends(get_db))
     comp = _comp(db, comp_id)
     if not comp.is_archived():
         account.assicura_pubblico(db, comp)
-    return templates.TemplateResponse("admin/accessi.html", _dati(request, db, comp))
+    return templates.TemplateResponse(request, "admin/accessi.html", _dati(request, db, comp))
 
 
 @router.get("/gara/{comp_id}/accessi/stampa", response_class=HTMLResponse)
@@ -88,7 +88,7 @@ async def stampa(request: Request, comp_id: int, db: Session = Depends(get_db)):
     """Credenziali da stampare e ritagliare: una scheda per account."""
     _solo_locale(request)
     comp = _comp(db, comp_id)
-    return templates.TemplateResponse("admin/accessi_stampa.html", _dati(request, db, comp))
+    return templates.TemplateResponse(request, "admin/accessi_stampa.html", _dati(request, db, comp))
 
 
 def _modificabile(comp: Competition) -> str | None:

@@ -106,7 +106,7 @@ check("eliminare una gara ne salva prima una copia tra le eliminate",
       and not db("SELECT 1 FROM competitions WHERE id=2"))
 
 # --- esportazione ---
-req("/admin/password-accesso", {"password": "una-password-lunga"})
+req("/admin/password-accesso", {"password": "una frase lunga e sicura"})
 req("/regia/1/display/aggiungi", {"name": "Proiettore"})
 display1 = db("SELECT id FROM displays WHERE competition_id=1")[0][0]
 F0 = scarica("/admin/backup/esporta/1")

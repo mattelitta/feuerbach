@@ -19,6 +19,7 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import socket
 import time
@@ -39,7 +40,12 @@ SESSION_MAX_IDLE = timedelta(days=30)   # una sessione inutilizzata per 30 giorn
 COOKIE_MAX_AGE = 30 * 24 * 3600
 LAST_SEEN_EVERY = 30                    # secondi tra un aggiornamento di last_seen e il successivo
 LOOPBACK = ("127.0.0.1", "::1")
-MIN_PASSWORD = 8
+# Password di admin: è l'unico fattore che apre tutto dalla rete, quindi almeno 15 caratteri (NIST SP 800-63B-4,
+# 2025: minimo per le password usate da sole), per esempio tre o quattro parole.
+MIN_PASSWORD = 15
+# Parole che rendono una password facile da indovinare: il nome del programma e dell'account, le più comuni
+# (NIST chiede di controllare almeno le parole legate al servizio e quelle note come usate spesso).
+PAROLE_VIETATE = ("feuerbach", "admin", "password", "qwerty", "12345")
 INATTIVITA_MAX = timedelta(hours=24)   # senza attività dei dispositivi: password cancellata, tutti scollegati
 K_ATTIVITA = "ultima_attivita_accessi"  # impostazioni: ultima password impostata o accesso riuscito (UTC)
 K_PULIZIA = "pulizia_inattivita"        # impostazioni: quando la password è stata cancellata per inattività
@@ -112,8 +118,42 @@ def _set(db, key: str, value: str):
         db.add(Setting(key=key, value=value))
 
 
-def _hash(password: str, salt: str) -> str:
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
+# PBKDF2-HMAC-SHA256: 600000 iterazioni (OWASP, Password Storage Cheat Sheet). La riga salvata le indica
+# ("pbkdf2_sha256$600000$…"): le impronte di prima (solo esadecimale) avevano 200000 iterazioni, valgono ancora e
+# vengono rifatte al primo accesso riuscito.
+ITERAZIONI = 600_000
+ITERAZIONI_VECCHIE = 200_000
+_IMPRONTA = re.compile(r"pbkdf2_sha256\$(\d{1,7})\$([0-9a-f]{64})")
+
+
+def _hash(password: str, salt: str, iterazioni: int = ITERAZIONI) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), iterazioni).hex()
+
+
+def _impronta(password: str) -> tuple[str, str]:
+    """Sale nuovo e impronta da salvare per una password."""
+    salt = secrets.token_hex(16)
+    return salt, f"pbkdf2_sha256${ITERAZIONI}${_hash(password, salt, ITERAZIONI)}"
+
+
+def _iterazioni(salvata: str) -> tuple[int, str]:
+    """Iterazioni e impronta esadecimale di una riga salvata (anche nel formato di prima)."""
+    m = _IMPRONTA.fullmatch(salvata or "")
+    return (int(m.group(1)), m.group(2)) if m else (ITERAZIONI_VECCHIE, salvata or "")
+
+
+def problema_password(password: str) -> str | None:
+    """Perché una nuova password di admin non va bene (None se va bene)."""
+    if len(password) < MIN_PASSWORD:
+        return (f"La password deve avere almeno {MIN_PASSWORD} caratteri: per esempio tre o quattro parole "
+                "separate da spazi o trattini.")
+    if len(set(password.lower())) < 6:
+        return "La password è troppo ripetitiva: usare parole diverse."
+    minuscola = password.lower()
+    vietata = next((p for p in PAROLE_VIETATE if p in minuscola), None)
+    if vietata:
+        return f"La password non deve contenere «{vietata}»: è tra le prime che si provano."
+    return None
 
 
 def account_admin(db) -> Account:
@@ -142,8 +182,7 @@ def set_password(db, password: str):
     """Nuova password dell'account admin: i dispositivi collegati come admin vengono scollegati."""
     admin = account_admin(db)
     gia_impostata = admin.password_hash is not None
-    admin.password_salt = secrets.token_hex(16)
-    admin.password_hash = _hash(password, admin.password_salt)
+    admin.password_salt, admin.password_hash = _impronta(password)
     _set(db, K_ATTIVITA, datetime.utcnow().isoformat())
     pulizia = db.get(Setting, K_PULIZIA)
     if pulizia is not None:
@@ -183,13 +222,23 @@ def autentica(db, username: str, password: str) -> Account | None:
     """L'account con questo nome utente e questa password, se può entrare adesso."""
     a = db.query(Account).filter(Account.username == username.strip().lower()).first()
     # Sempre un solo calcolo della password, qualunque sia l'account (o se non esiste): dal tempo di risposta
-    # non si capisce quali nomi utente esistono né di che tipo sono.
+    # non si capisce quali nomi utente esistono né di che tipo sono. Lento apposta (PBKDF2): la pagina di accesso
+    # lo chiama in un thread (main.accesso), così il server intanto risponde agli altri.
     if a is not None and a.kind == KIND_ADMIN and a.password_hash is not None:
-        return a if hmac.compare_digest(_hash(password, a.password_salt), a.password_hash) else None
+        iterazioni, attesa = _iterazioni(a.password_hash)
+        if not hmac.compare_digest(_hash(password, a.password_salt, iterazioni), attesa):
+            return None
+        if iterazioni < ITERAZIONI:  # impronta di una versione precedente: rifatta con le iterazioni di adesso
+            a.password_salt, a.password_hash = _impronta(password)
+            db.commit()
+        return a
     _hash(password, "00" * 16)
     if a is None or a.kind == KIND_ADMIN:
         return None
-    ok = bool(a.password_plain) and hmac.compare_digest(password.encode(), a.password_plain.encode())
+    # Confronto delle impronte (sempre 32 byte), non dei testi: compare_digest su testi di lunghezza diversa
+    # risponde subito, e il tempo direbbe quanto è lunga la password giusta.
+    ok = bool(a.password_plain) and hmac.compare_digest(hashlib.sha256(password.encode()).digest(),
+                                                         hashlib.sha256(a.password_plain.encode()).digest())
     return a if ok and account_attivo(db, a) else None
 
 
@@ -535,6 +584,9 @@ class SecurityEvents:
 
     def add(self, text: str):
         import logging
+        # Gli eventi contengono testi scelti da chi fa la richiesta (nome utente, percorso): niente "a capo" né
+        # altri caratteri di controllo, altrimenti un nome utente aggiungerebbe righe false nel registro.
+        text = "".join(c if c.isprintable() else " " for c in text)
         logging.getLogger("sicurezza").warning(text)
         self.items.appendleft((datetime.now(), text))
 

@@ -137,7 +137,10 @@ pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e back
 
 ### 3.4 Account e display
 
-- **Password di admin**: si imposta nella home Admin (almeno 8 caratteri). Serve ai dispositivi dello staff.
+- **Password di admin**: si imposta nella home Admin. Serve ai dispositivi dello staff e apre tutto, quindi deve
+  essere lunga almeno 15 caratteri (per esempio tre o quattro parole separate da spazi: «gatto lampada nuvola 7»),
+  non troppo ripetitiva e senza «feuerbach», «admin», «password», «qwerty» o «12345». Le password già impostate
+  con una versione precedente continuano a valere finché non si cambiano.
 - **Account delle squadre**: nella pagina **Accessi** della gara, anche uno per ogni squadra con un clic; si
   possono stampare le credenziali su schede da ritagliare. Vedi [Account](#42-account).
 - **Display**: ogni gara ha già un display **Pubblico** (da abilitare nei parametri, vedi
@@ -415,12 +418,21 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 - **Ciò che i display non mostrano non viene nemmeno inviato**: con l'oscuramento nessun punteggio; della
   classifica finale solo le posizioni già svelate; al display pubblico solo i dati della schermata scelta,
   e solo tra quelle permesse dalla Regia. I telefoni delle squadre che guardano il display pubblico non compaiono in Regia.
-- Sono rifiutati: moduli inviati da altri siti, pagine incorporate in altri siti, nomi di server falsi,
-  richieste enormi, raffiche di richieste (più di una ventina al secondo da un dispositivo).
+- Sono rifiutati: moduli inviati da altri siti, pagine incorporate in altri siti, nomi di server falsi o con
+  caratteri in più, richieste enormi (anche solo nelle intestazioni: oltre 16 KB), moduli con molti campi o con
+  file (dagli altri dispositivi arrivano solo moduli piccoli), raffiche di richieste (più di una ventina al secondo
+  da un dispositivo, anche per i file delle pagine), indirizzi con «\» o con percorsi di rete Windows.
+- Una richiesta deve arrivare intera entro 20 secondi e ogni dispositivo può tenere aperte al massimo 50
+  connessioni insieme: chi apre connessioni e le lascia a metà non esaurisce le risorse del server.
+- La password di admin è salvata solo come impronta (PBKDF2-SHA256 con 600000 iterazioni, il valore consigliato da
+  OWASP); il controllo delle password avviene fuori dal ciclo del server, così i tentativi di accesso non lo
+  rallentano. Il registro degli eventi non si può falsificare con nomi utente che contengono un «a capo».
 - Nomi di squadre, città e problemi sono sempre mostrati come testo, anche se contengono codice.
 - I file da importare possono arrivare da chiunque: sono rifiutati quelli con codice eseguibile dal database,
-  e si importano solo account di gara (mai uno con accesso completo) e loghi in formato immagine. Un logo con
-  troppi pixel (oltre 25 milioni) è rifiutato prima di essere aperto.
+  e si importano solo account di gara (mai uno con accesso completo) e loghi in formato immagine. Il database li
+  apre con le protezioni consigliate da SQLite per i file sconosciuti (nessun valore oltre 32 MB, schema non
+  fidato): un file con un vincolo che occuperebbe un GB di memoria viene rifiutato. Un logo con troppi pixel
+  (oltre 25 milioni) è rifiutato prima di essere aperto.
 - I file CSV non contengono formule (un testo che comincia con `=`, `+`, `-`, `@` prende un apostrofo davanti).
 - L'indirizzo di un dispositivo è sempre quello della connessione (intestazioni come `X-Forwarded-For` sono
   ignorate).
@@ -432,6 +444,8 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 - L'avviso del certificato si accetta sulla fiducia: chi controlla la rete potrebbe presentare un proprio
   certificato. Il confronto dell'impronta (vedi [Primo collegamento](#41-primo-collegamento)) lo svela;
   insospettirsi se l'avviso ricompare senza che sia cambiato l'indirizzo del computer.
+- La sicurezza dipende anche dalle librerie e da Python con cui è costruito l'installer: vanno tenuti
+  aggiornati (vedi [Per chi sviluppa](#12-per-chi-sviluppa)).
 
 ### Consigli per il giorno della gara
 
@@ -440,6 +454,8 @@ Feuerbach protegge la gara anche da chi è collegato alla stessa rete e conosce 
 - Se il router lo permette, l'isolamento dei client Wi-Fi (i tablet raggiungono il server ma non si vedono tra
   loro).
 - Una password di admin lunga, diversa da quella del Wi-Fi, data solo a chi inserisce.
+- Se si può, bloccare sul computer server le connessioni SMB in uscita (porta 445) nel firewall di Windows: il
+  programma non ne fa, e così nessun errore futuro potrebbe far uscire l'impronta della password di Windows.
 
 ---
 
@@ -475,8 +491,13 @@ pip install -r requirements.txt
 - Windows: `avvia.bat`; Linux e macOS: `./avvia.sh`; qualunque sistema: `python -m gdm.server` (porte 8000 e
   8443). Gli script usano l'ambiente virtuale in `venv/`, se c'è.
 - Da sorgente database, backup e certificato stanno nella cartella `dati/` del progetto (esclusa da git).
-- Dipendenze: `fastapi`, `uvicorn[standard]`, `sqlalchemy` (2.1 con Python 3.14), `jinja2`, `python-multipart`,
-  `itsdangerous`, `fpdf2` (PDF), `cryptography` (certificato HTTPS).
+- Dipendenze: `fastapi` e `starlette`, `uvicorn` (con h11, senza le estensioni «standard»), `sqlalchemy` (2.1 con
+  Python 3.14), `jinja2`, `python-multipart`, `itsdangerous`, `fpdf2` (PDF), `pillow` (loghi), `cryptography`
+  (certificato HTTPS). Le versioni in `requirements.txt` sono quelle che correggono i problemi di sicurezza noti
+  (Starlette ≥ 1.3, python-multipart ≥ 0.0.27, Jinja2 3.1.6, Pillow 13): aggiornarle con
+  `python -m pip install -r requirements.txt` prima di costruire l'installer.
+- Per l'installer usare Python 3.14.6 o successivo: dalla 3.14.6 include OpenSSL 3.5 (la 3.0 non riceve più
+  correzioni dal 7 settembre 2026) e un SQLite più recente.
 - `python tests/setup_test.py` crea una gara di prova (3 squadre + 1 ospite, 4 problemi, 10 minuti) in `dati/`.
 
 ### Struttura
@@ -518,7 +539,8 @@ python tests/run.py -v           # dettaglio di ogni controllo
 python tests/run.py -k crash     # solo i gruppi il cui nome contiene un testo, anche tra i lenti
 ```
 
-- La suite completa aggiunge: sicurezza in rete, attacchi simulati, scadenza dopo 24 ore di inattività, crash
+- La suite completa aggiunge: sicurezza in rete, attacchi simulati (due gruppi: il secondo prova i problemi
+  noti delle librerie, TLS, password, connessioni lasciate a metà), scadenza dopo 24 ore di inattività, crash
   veri con riavvio, modalità `--migra` dell'installer, una gara di 2 minuti, backup e controllo
   dell'impaginazione in un browser.
 - Per simulare un dispositivo in rete serve un secondo indirizzo IPv4 del computer (es. una VPN come

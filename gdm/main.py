@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+import re
 import socket
 import time
 from contextlib import asynccontextmanager
@@ -42,7 +43,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+# Niente pagine automatiche di FastAPI (/docs, /redoc, /openapi.json): nessuno le usa e sarebbero percorsi in più
+# senza controlli propri (con BadHost, sotto, si aprivano dalla rete senza password).
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 formato.registra(templates)
@@ -62,14 +65,17 @@ async def access_gate(request: Request, call_next):
     local = auth.is_local(request)
     request.state.is_local = local
     request.state.session = None
-    path = request.url.path
+    # Il percorso che il router eseguirà davvero (scope), mai request.url.path: Starlette lo ricostruisce
+    # dall'intestazione Host, che un attaccante sceglie (BadHost, CVE-2026-48710).
+    path = request.scope["path"]
+    query = request.scope.get("query_string", b"").decode("latin-1")
     if local or path in ("/accesso", "/favicon.ico") or path.startswith("/static/"):
         return await call_next(request)
     session = auth.get_session(request)
     if session is None:
         if path.startswith("/display/api/") or path.endswith("/stato"):
             return JSONResponse({"detail": "Accesso richiesto"}, status_code=401)
-        target = path + (f"?{request.url.query}" if request.url.query else "")
+        target = path + (f"?{query}" if query else "")
         nxt = f"?next={quote(target)}" if request.method == "GET" and path not in ("/", "/esci") else ""
         return RedirectResponse(f"/accesso{nxt}", status_code=303)
     request.state.session = session
@@ -110,6 +116,21 @@ def _allowed_host(hostname: str) -> bool:
     return hostname.lower() in ("localhost", name, f"{name}.local")
 
 
+# Intestazione Host: un nome (lettere, cifre, punti, trattini) o un indirizzo IPv6 tra parentesi, e la porta.
+# Nient'altro: Starlette (< 1.0.1) unisce Host e percorso per ricostruire request.url, e un Host come
+# "server:8443/static/x?" spostava il percorso visto dai controlli (BadHost, CVE-2026-48710).
+_HOST = re.compile(r"(?:\[(?P<ip6>[0-9A-Fa-f:.]+)\]|(?P<nome>[A-Za-z0-9.-]{1,253}))(?::\d{1,5})?")
+
+
+def _host(request: Request) -> tuple[str, str] | None:
+    """(intestazione Host, nome del server) se l'intestazione è fatta come deve, altrimenti None."""
+    host = request.headers.get("host")
+    m = _HOST.fullmatch(host) if host else None
+    if m is None:
+        return None
+    return host.lower(), (m.group("ip6") or m.group("nome")).lower()
+
+
 _SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",                                  # nessuna pagina dentro un'altra (clickjacking)
     "Content-Security-Policy": "frame-ancestors 'none'",
@@ -128,21 +149,30 @@ async def security(request: Request, call_next):
     - Moduli inviati da un'altra origine rifiutati (protezione CSRF, oltre ai cookie SameSite).
     - Intestazioni di sicurezza e niente cache per pagine e dati.
     """
-    url = request.url
-    if not _allowed_host(url.hostname or ""):
+    scheme, path = request.scope["scheme"], request.scope["path"]
+    query = request.scope.get("query_string", b"").decode("latin-1")
+    host = _host(request)
+    if host is None or not _allowed_host(host[1]):
         return PlainTextResponse("Indirizzo non valido", status_code=400)
-    if url.scheme == "http" and not auth.is_local(request):
+    # Nessun indirizzo del programma contiene "\" o caratteri di controllo. In /static niente ":" (flussi NTFS)
+    # né "//": su Windows "\\computer\cartella" fa collegare il server in SMB a un altro computer prima di
+    # ogni controllo (CVE-2026-48818, Starlette < 1.1.0), con la sua impronta NTLM e un thread fermo a lungo.
+    if "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path):
+        return PlainTextResponse("Indirizzo non valido", status_code=400)
+    if path.startswith("/static/") and (":" in path or "//" in path):
+        return PlainTextResponse("Non trovato", status_code=404)
+    if scheme == "http" and not auth.is_local(request):
         https_port = getattr(request.app.state, "https_port", None)
         if https_port is None:
             return PlainTextResponse("Collegarsi con l'indirizzo HTTPS mostrato dal programma.", status_code=403)
-        host = url.hostname if ":" not in url.hostname else f"[{url.hostname}]"
-        target = f"https://{host}:{https_port}{url.path}" + (f"?{url.query}" if url.query else "")
+        nome = host[1] if ":" not in host[1] else f"[{host[1]}]"
+        target = f"https://{nome}:{https_port}{quote(path)}" + (f"?{query}" if query else "")
         return RedirectResponse(target, status_code=301 if request.method == "GET" else 307)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin") or request.headers.get("referer")
         if origin:
             o = urlsplit(origin)
-            if origin != "null" and (o.scheme, o.netloc) != (url.scheme, url.netloc):
+            if origin != "null" and (o.scheme, o.netloc.lower()) != (scheme, host[0]):
                 auth.events.add(f"{auth.client_ip(request)}: richiesta da un'altra origine rifiutata ({o.netloc})")
                 return PlainTextResponse("Richiesta da un'altra origine rifiutata", status_code=403)
             if origin == "null":
@@ -150,7 +180,7 @@ async def security(request: Request, call_next):
     response = await call_next(request)
     for k, v in _SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
-    if not url.path.startswith("/static/"):
+    if not path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "no-store")
     return response
 
@@ -160,8 +190,14 @@ class LimiteCorpo:
     MAX byte viene rifiutata (413) prima di essere letta tutta. Senza questo limite chiunque nella rete, anche
     senza password, potrebbe esaurire la memoria del server con una sola richiesta enorme (anche inviata a pezzi,
     senza Content-Length). Il computer server non ha limiti qui: carica backup e loghi (con i loro controlli).
-    È il primo strato dell'applicazione (aggiunto per ultimo): legge il corpo e lo ripassa agli altri."""
-    MAX = 64 * 1024
+    È il primo strato dell'applicazione (aggiunto per ultimo): legge il corpo e lo ripassa agli altri.
+
+    Dai dispositivi in rete anche: niente moduli multipart (servono solo per caricare file, cosa che fa solo
+    l'Admin; il loro analizzatore ha avuto più problemi noti, es. CVE-2026-40347) e moduli con al massimo
+    MAX_CAMPI campi, senza ";" come separatore. I moduli del programma ne hanno 2-5; uno da 60 KB con 31000 campi
+    teneva fermo il server per 0,1-0,3 s, e separati da ";" l'analisi diventava quadratica (CVE-2026-53539)."""
+    MAX = 16 * 1024
+    MAX_CAMPI = 20
 
     def __init__(self, app):
         self.app = app
@@ -170,7 +206,11 @@ class LimiteCorpo:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or (scope.get("client") or ("",))[0] in auth.LOOPBACK:
             return await self.app(scope, receive, send)
-        lunghezza = dict(scope.get("headers") or []).get(b"content-length")
+        intestazioni = dict(scope.get("headers") or [])
+        tipo = intestazioni.get(b"content-type", b"").split(b";")[0].strip().lower()
+        if tipo.startswith(b"multipart/"):
+            return await self._rifiuta(scope, receive, send, 415, "Invio di file non permesso da questo dispositivo")
+        lunghezza = intestazioni.get(b"content-length")
         if lunghezza is not None and (not lunghezza.isdigit() or int(lunghezza) > self.MAX):
             return await self._rifiuta(scope, receive, send)
         messaggi, letti = [], 0
@@ -184,21 +224,24 @@ class LimiteCorpo:
                 return await self._rifiuta(scope, receive, send)
         if sum(len(m.get("body", b"")) for m in messaggi) > self.MAX:
             return await self._rifiuta(scope, receive, send)
+        if tipo == b"application/x-www-form-urlencoded":
+            corpo = b"".join(m.get("body", b"") for m in messaggi)
+            if b";" in corpo or corpo.count(b"&") >= self.MAX_CAMPI:  # i browser scrivono ";" come %3B
+                return await self._rifiuta(scope, receive, send, 400, "Modulo non valido")
 
         async def rilegge():
             return messaggi.pop(0) if messaggi else await receive()
         await self.app(scope, rilegge, send)
 
-    async def _rifiuta(self, scope, receive, send):
+    async def _rifiuta(self, scope, receive, send, stato: int = 413, testo: str = "Richiesta troppo grande"):
         ip = (scope.get("client") or ("",))[0]
         adesso = time.monotonic()
         if adesso - self._segnalate.get(ip, -60.0) >= 60:
             if len(self._segnalate) > 1000:
                 self._segnalate.clear()
             self._segnalate[ip] = adesso
-            auth.events.add(f"{ip}: richiesta troppo grande rifiutata ({scope.get('path', '')})")
-        await PlainTextResponse("Richiesta troppo grande", status_code=413,
-                                headers={"Connection": "close"})(scope, receive, send)
+            auth.events.add(f"{ip}: richiesta rifiutata ({testo.lower()}, {scope.get('path', '')})")
+        await PlainTextResponse(testo, status_code=stato, headers={"Connection": "close"})(scope, receive, send)
 
 
 app.add_middleware(LimiteCorpo)
@@ -208,7 +251,8 @@ class LimiteFrequenza:
     """Gli altri dispositivi fanno al massimo RITMO richieste al secondo (con una scorta di SCORTA): una pagina
     aperta ne fa una ogni 1-2 secondi. Chi ne manda di più (anche una squadra con il suo account) riceve 429 subito,
     senza database né calcoli: altrimenti una raffica di richieste terrebbe occupato il server e rallenterebbe
-    display e inserimenti di tutti durante la gara. Esclusi i file statici e il computer server."""
+    display e inserimenti di tutti durante la gara. Contano anche i file statici (una pagina ne chiede una decina:
+    la scorta basta), perché li legge un thread del server. Escluso il computer server."""
     RITMO, SCORTA = 20.0, 100.0
 
     def __init__(self, app):
@@ -218,7 +262,7 @@ class LimiteFrequenza:
 
     async def __call__(self, scope, receive, send):
         ip = (scope.get("client") or ("",))[0]
-        if scope["type"] != "http" or ip in auth.LOOPBACK or scope.get("path", "").startswith("/static/"):
+        if scope["type"] != "http" or ip in auth.LOOPBACK:
             return await self.app(scope, receive, send)
         adesso = time.monotonic()
         gettoni, prima = self._secchi.get(ip, (self.SCORTA, adesso))
@@ -252,9 +296,17 @@ def _safe_next(nxt: str) -> str:
 
 @app.get("/accesso", response_class=HTMLResponse)
 async def accesso_form(request: Request, next: str = "/", db: Session = Depends(get_db)):
-    return templates.TemplateResponse("accesso.html", {
+    return templates.TemplateResponse(request, "accesso.html", {
         "request": request, "next": _safe_next(next), "configured": auth.accesso_configurato(db),
     })
+
+
+# Verifica delle password (PBKDF2, lenta apposta) in un thread, così il server intanto risponde agli altri. Una
+# verifica alla volta per indirizzo, perché controllo dei tentativi e conteggio degli errori restino in fila anche con
+# richieste in parallelo; al massimo VERIFICHE_INSIEME in tutto, per non occupare tutti i processori.
+VERIFICHE_INSIEME = 4
+_verifiche = asyncio.Semaphore(VERIFICHE_INSIEME)
+_in_fila: dict[str, asyncio.Lock] = {}
 
 
 @app.post("/accesso")
@@ -266,7 +318,7 @@ async def accesso(
     ip = auth.client_ip(request)
 
     def rifiuta(errore: str, status: int):
-        return templates.TemplateResponse("accesso.html", {
+        return templates.TemplateResponse(request, "accesso.html", {
             "request": request, "next": nxt, "configured": auth.accesso_configurato(db), "error": errore,
             "username": username.strip()[:64],
         }, status_code=status)
@@ -274,12 +326,22 @@ async def accesso(
     attesa = auth.limiter.wait_seconds(ip)
     if attesa:
         return rifiuta(f"Troppi tentativi errati: riprovare tra {attesa} secondi.", 429)
-    if request.url.scheme != "https":  # solo il computer server arriva qui senza HTTPS, e non ne ha bisogno
+    if request.scope["scheme"] != "https":  # solo il computer server arriva qui senza HTTPS, e non ne ha bisogno
         return RedirectResponse(nxt, status_code=303)
-    account = auth.autentica(db, username, password)
+    fila = _in_fila.setdefault(ip, asyncio.Lock())
+    async with fila:
+        attesa = auth.limiter.wait_seconds(ip)  # di nuovo: intanto un'altra richiesta da qui può aver sbagliato
+        if attesa:
+            return rifiuta(f"Troppi tentativi errati: riprovare tra {attesa} secondi.", 429)
+        async with _verifiche:
+            account = await asyncio.to_thread(auth.autentica, db, username, password)
+        if account is None:
+            auth.limiter.failure(ip)
+            auth.events.add(f"{ip}: accesso non riuscito ({username.strip()[:40] or 'senza nome utente'})")
+    if not fila.locked() and len(_in_fila) > 1000:
+        for chiave in [k for k, v in _in_fila.items() if not v.locked()]:
+            del _in_fila[chiave]
     if account is None:
-        auth.limiter.failure(ip)
-        auth.events.add(f"{ip}: accesso non riuscito ({username.strip()[:40] or 'senza nome utente'})")
         await asyncio.sleep(1)
         return rifiuta("Nome utente o password errati", 401)
     auth.limiter.success(ip)
@@ -364,7 +426,7 @@ async def favicon():
 
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html", {"request": request})
 
 
 if __name__ == "__main__":

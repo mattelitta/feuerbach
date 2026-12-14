@@ -71,7 +71,7 @@ async def display_home(request: Request, db: Session = Depends(get_db)):
     if (vai := _vai_al_pubblico(request)) is not None:
         return vai
     comps = [c for c in db.query(Competition).order_by(Competition.created_at.desc()) if not c.is_archived()]
-    return templates.TemplateResponse("display/home.html", {"request": request, "comps": comps})
+    return templates.TemplateResponse(request, "display/home.html", {"request": request, "comps": comps})
 
 
 @router.get("/{comp_id}", response_class=HTMLResponse)
@@ -83,7 +83,7 @@ async def display_select(request: Request, comp_id: int, db: Session = Depends(g
     if not comp:
         raise HTTPException(status_code=404)
     displays = sorted(comp.displays, key=lambda d: d.name)
-    return templates.TemplateResponse("display/select.html", {
+    return templates.TemplateResponse(request, "display/select.html", {
         "request": request,
         "comp": comp,
         "displays": displays,
@@ -119,7 +119,7 @@ async def display_view(
     _controlla_display(request, disp)
     _segna_schermo(request, disp, db)
 
-    return templates.TemplateResponse("display/viewer.html", {
+    return templates.TemplateResponse(request, "display/viewer.html", {
         "request": request,
         "comp": comp,
         "titolo": disp.name,
