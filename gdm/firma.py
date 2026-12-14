@@ -36,5 +36,8 @@ def elenco(db, sessioni: bool = False) -> str:
     parti = [(c.id, c.name, c.date, c.status, c.recovery_crash_at is not None, c.is_archived())
              for c in db.query(Competition).order_by(Competition.id)]
     if sessioni:
+        from gdm import auth
         parti.append(db.query(AccessSession).count())
+        parti.append(tuple(ip for ip, _ in auth.dispositivi_bloccati(db)))
+        parti.append(tuple(ip for ip, _ in auth.limiter.active_locks()))
     return _h(*parti)

@@ -56,7 +56,7 @@
   <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center gap-2">
     <span class="font-semibold">Dispositivi collegati ({{ sessioni|length }})</span>
     {% if blocchi %}<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800">Tentativi di accesso bloccati</span>{% endif %}
-    <span class="text-xs text-gray-500">Ogni accesso è un dispositivo a sé, scollegabile da qui</span>
+    <span class="text-xs text-gray-500">Ogni accesso è un dispositivo a sé, da qui si scollega o si blocca</span>
   </summary>
   <div class="px-4 pb-4 space-y-4">
     {% if sessioni %}
@@ -77,10 +77,14 @@
             {% if r.account %}<span class="font-mono text-gray-800">{{ r.account.username }}</span>
             {% if r.gara %}<span class="text-xs">({{ r.gara.name }})</span>{% endif %}{% else %}—{% endif %}
           </td>
-          <td class="py-1.5 text-right">
-            <form method="post" action="/admin/dispositivi/{{ r.s.id }}/scollega"
+          <td class="py-1.5 text-right whitespace-nowrap">
+            <form method="post" action="/admin/dispositivi/{{ r.s.id }}/scollega" class="inline"
                   data-conferma="Scollegare il dispositivo {{ r.s.ip }} ({{ r.browser }})?&#10;&#10;Per rientrare dovrà rifare l'accesso con la password." data-conferma-ok="Scollega">
               <button class="text-red-600 hover:underline text-sm">Scollega</button>
+            </form>
+            <form method="post" action="/admin/dispositivi/{{ r.s.id }}/blocca" class="inline ml-3"
+                  data-conferma="Bloccare il dispositivo {{ r.s.ip }} ({{ r.browser }})?&#10;&#10;Viene scollegato e da questo indirizzo non si potrà aprire nessuna pagina, nemmeno quella di accesso, finché non lo sblocchi (in «Dispositivi bloccati»)." data-conferma-ok="Blocca">
+              <button class="text-red-700 hover:underline text-sm font-semibold">Blocca</button>
             </form>
           </td>
         </tr>
@@ -95,15 +99,59 @@
     <p class="text-sm text-gray-500">Nessun dispositivo collegato.</p>
     {% endif %}
 
-    {% if blocchi %}
-    <div class="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm flex flex-wrap items-center gap-3">
-      <span class="text-red-800">Accesso bloccato per troppi tentativi errati:
-        {% for ip, sec in blocchi %}<span class="font-mono">{{ ip }}</span> ({{ sec }} s){% if not loop.last %}, {% endif %}{% endfor %}</span>
-      <form method="post" action="/admin/sicurezza/sblocca" class="ml-auto">
-        <button class="btn btn-secondario btn-sm">Togli i blocchi</button>
-      </form>
-    </div>
-    {% endif %}
+    {# Dispositivi bloccati: dall'Admin (finché non li sblocca) e in automatico per troppi tentativi errati #}
+    {% set n_bloccati = bloccati|length + blocchi|length %}
+    <details id="bloccati" class="border rounded-lg {% if blocchi %}border-red-200{% endif %}" {% if blocchi %}open{% endif %}>
+      <summary class="px-3 py-2 cursor-pointer select-none text-sm font-semibold">
+        Dispositivi bloccati ({{ n_bloccati }})
+      </summary>
+      <div class="px-3 pb-3 text-sm space-y-2">
+        {% if not n_bloccati %}
+        <p class="text-gray-500">Nessun dispositivo bloccato. Un dispositivo collegato si blocca con «Blocca» nell'elenco qui sopra.</p>
+        {% endif %}
+        {% if bloccati %}
+        <table class="w-full">
+          <tbody class="divide-y">
+          {% for ip, info, quando in bloccati %}
+            <tr>
+              <td class="py-1.5 pr-3 font-mono">{{ ip }}</td>
+              <td class="py-1.5 pr-3 text-gray-600">Bloccato dall'Admin{% if quando %} alle {{ ora_locale(quando) }}{% endif %}{% if info.nota %} · {{ info.nota }}{% endif %}</td>
+              <td class="py-1.5 text-right">
+                <form method="post" action="/admin/dispositivi/sblocca">
+                  <input type="hidden" name="ip" value="{{ ip }}">
+                  <button class="link text-sm">Sblocca</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+        {% if blocchi %}
+        <table class="w-full">
+          <tbody class="divide-y">
+          {% for ip, sec in blocchi %}
+            <tr>
+              <td class="py-1.5 pr-3 {% if '.' in ip or ':' in ip %}font-mono{% endif %}">{{ ip }}</td>
+              <td class="py-1.5 pr-3 text-red-800">Troppi tentativi errati: ancora {{ sec }} s</td>
+              <td class="py-1.5 text-right">
+                {% if '.' in ip or ':' in ip %}
+                <form method="post" action="/admin/dispositivi/sblocca">
+                  <input type="hidden" name="ip" value="{{ ip }}">
+                  <button class="link text-sm">Sblocca</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <form method="post" action="/admin/sicurezza/sblocca">
+          <button class="btn btn-secondario btn-sm">Togli tutti i blocchi per i tentativi errati</button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
 
     {% if eventi %}
     <div>

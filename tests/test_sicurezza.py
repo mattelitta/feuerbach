@@ -223,4 +223,41 @@ check("dopo una rivelazione: solo l'ultima posizione, con nome e punti",
 check("le posizioni restano tutte (il display disegna i segnaposto)", len(in_gara) == len(foto))
 nascosti = [t["name"] for t in foto[:-1]]
 check("i nomi non ancora svelati non arrivano al display", not any(re.search(re.escape(n), b) for n in nascosti))
+
+# --- dispositivi bloccati dall'Admin (alla fine: blocca l'indirizzo del dispositivo simulato) ---
+from urllib.parse import unquote  # noqa: E402
+from gdm import auth as A  # noqa: E402
+bl = opener()
+entra(bl)
+sid = db("SELECT id FROM access_sessions WHERE ip=? ORDER BY id DESC", (REMOTE_IP,))[0][0]
+home = req("/admin/")[2]
+check("elenco dei dispositivi: tasti «Scollega» e «Blocca», elenco «Dispositivi bloccati»",
+      f'/admin/dispositivi/{sid}/blocca' in home and "Dispositivi bloccati (" in home)
+st, h, _ = req(f"/admin/dispositivi/{sid}/blocca", {})
+check("bloccato: esito, accessi di quell'indirizzo cancellati, blocco salvato (resta dopo un riavvio)",
+      "bloccato" in unquote(h["location"]) and db("SELECT COUNT(*) FROM access_sessions WHERE ip=?", (REMOTE_IP,))[0][0] == 0
+      and REMOTE_IP in json.loads(db("SELECT value FROM settings WHERE key=?", (A.K_BLOCCATI,))[0][0]))
+st1, _, b1 = r("/accesso")
+st2, _, b2 = r("/inserimento/", op=bl)
+st3, _, _ = r("/accesso", {"username": "admin", "password": PASSWORD, "next": "/inserimento/"})
+check("bloccato: nessuna pagina, nemmeno l'accesso, e nemmeno con la password giusta",
+      st1 == st2 == st3 == 403 and "Dispositivo bloccato" in b1 and "Dispositivo bloccato" in b2)
+check("il computer server non è toccato dal blocco", req("/admin/")[0] == 200)
+home = req("/admin/")[2]
+check("«Dispositivi bloccati»: indirizzo, chi era e tasto «Sblocca»",
+      f'name="ip" value="{REMOTE_IP}"' in home and "Bloccato dall'Admin" in home)
+st, h, _ = req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
+check("sbloccato: di nuovo la pagina di accesso, ma va rifatto l'accesso",
+      "sbloccato" in unquote(h["location"]) and r("/accesso")[0] == 200 and r("/inserimento/", op=bl)[0] == 303)
+st, h, _ = req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
+check("sbloccare un indirizzo non bloccato: avviso", "non era bloccato" in unquote(h["location"]))
+
+# sblocco di un indirizzo bloccato in automatico per troppi tentativi errati
+for _ in range(5):
+    r("/accesso", {"username": "admin", "password": "sbagliata", "next": "/"})
+check("troppi tentativi errati: indirizzo bloccato in automatico, compare tra i bloccati con «Sblocca»",
+      r("/accesso", {"username": "admin", "password": PASSWORD, "next": "/"})[0] == 429
+      and "Troppi tentativi errati: ancora" in req("/admin/")[2])
+req("/admin/dispositivi/sblocca", {"ip": REMOTE_IP})
+check("sbloccato dall'Admin: si rientra subito con la password giusta", entra(opener())[0] == 303)
 finish()

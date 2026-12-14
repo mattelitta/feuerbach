@@ -58,6 +58,14 @@ app.include_router(regia.router, prefix="/regia")
 app.include_router(display.router, prefix="/display")
 
 
+PAGINA_BLOCCATO = (
+    '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+    '<title>Dispositivo bloccato</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;'
+    'margin:4rem auto;padding:0 1rem;color:#0f172a"><h1 style="font-size:1.4rem">Dispositivo bloccato</h1>'
+    "<p>L'Admin ha bloccato questo dispositivo: non può collegarsi al programma della gara. "
+    "Per essere sbloccati rivolgersi allo staff.</p></body></html>")
+
+
 @app.middleware("http")
 async def access_gate(request: Request, call_next):
     """Dispositivi non locali: accesso con la password (una sessione per dispositivo), poi solo
@@ -69,6 +77,9 @@ async def access_gate(request: Request, call_next):
     # dall'intestazione Host, che un attaccante sceglie (BadHost, CVE-2026-48710).
     path = request.scope["path"]
     query = request.scope.get("query_string", b"").decode("latin-1")
+    if not local and auth.bloccato(auth.client_ip(request)):
+        # Dispositivo bloccato dall'Admin: nessuna pagina, nemmeno quella di accesso, finché non viene sbloccato
+        return HTMLResponse(PAGINA_BLOCCATO, status_code=403)
     if local or path in ("/accesso", "/favicon.ico") or path.startswith("/static/"):
         return await call_next(request)
     session = auth.get_session(request)

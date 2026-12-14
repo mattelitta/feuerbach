@@ -488,11 +488,78 @@ def pulizia_inattivita(db, adesso: datetime | None = None) -> bool:
     admin = account_admin(db)
     admin.password_salt = admin.password_hash = None
     _set(db, K_PULIZIA, adesso.isoformat())
+    sblocca_tutti_manuali(db)  # alla gara successiva gli indirizzi possono essere di altri dispositivi
     db.commit()
     _sessions.clear()
     events.add("Nessuna attività dei dispositivi per 24 ore: password dell'account admin cancellata"
                + (f" e {scollegati} dispositivi scollegati" if scollegati else ""))
     return True
+
+
+# --- Dispositivi bloccati dall'Admin ---
+# Per indirizzo (è quello che identifica un dispositivo prima dell'accesso). Un indirizzo bloccato non apre nessuna
+# pagina, nemmeno quella di accesso, finché l'Admin non lo sblocca; i suoi accessi vengono cancellati. I blocchi
+# restano anche riavviando il programma (impostazione K_BLOCCATI) e si azzerano con la pulizia dopo 24 ore di
+# inattività: alla gara successiva il router potrebbe dare quell'indirizzo a un altro dispositivo.
+K_BLOCCATI = "dispositivi_bloccati"
+_bloccati: dict[str, dict] | None = None  # indirizzo -> {"quando": ISO (UTC), "nota": "browser · account"}
+
+
+def _carica_bloccati(db=None) -> dict[str, dict]:
+    global _bloccati
+    if _bloccati is None:
+        chiudi = db is None
+        db = db or SessionLocal()
+        try:
+            dati = json.loads(_get(db, K_BLOCCATI) or "{}")
+            _bloccati = {str(k): v for k, v in dati.items() if isinstance(v, dict)} if isinstance(dati, dict) else {}
+        except ValueError:
+            _bloccati = {}
+        finally:
+            if chiudi:
+                db.close()
+    return _bloccati
+
+
+def _salva_bloccati(db):
+    _set(db, K_BLOCCATI, json.dumps(_carica_bloccati(db), ensure_ascii=False))
+    db.commit()
+
+
+def bloccato(ip: str) -> bool:
+    return ip in _carica_bloccati()
+
+
+def dispositivi_bloccati(db) -> list[tuple[str, dict]]:
+    """Indirizzi bloccati dall'Admin, dal più recente."""
+    return sorted(_carica_bloccati(db).items(), key=lambda kv: kv[1].get("quando", ""), reverse=True)
+
+
+def blocca(db, ip: str, nota: str = "") -> int:
+    """Blocca un indirizzo e ne cancella gli accessi. Ritorna quanti dispositivi ha scollegato."""
+    _carica_bloccati(db)[ip] = {"quando": datetime.utcnow().isoformat(timespec="seconds"), "nota": nota[:120]}
+    n = db.query(AccessSession).filter(AccessSession.ip == ip).delete()
+    _salva_bloccati(db)
+    _sessions.clear()
+    events.add(f"{ip}: bloccato dall'Admin" + (f" ({nota})" if nota else ""))
+    return n
+
+
+def sblocca(db, ip: str) -> bool:
+    """Toglie il blocco dell'Admin e quello automatico per i tentativi errati. False se non c'era nessun blocco."""
+    trovato = _carica_bloccati(db).pop(ip, None) is not None
+    if trovato:
+        _salva_bloccati(db)
+    trovato = limiter.sblocca(ip) or trovato
+    if trovato:
+        events.add(f"{ip}: sbloccato dall'Admin")
+    return trovato
+
+
+def sblocca_tutti_manuali(db):
+    """Pulizia dopo 24 ore: via tutti i blocchi dell'Admin (non serve commit: lo fa chi chiama)."""
+    _carica_bloccati(db).clear()
+    _set(db, K_BLOCCATI, "{}")
 
 
 # --- Limite ai tentativi di accesso ---
@@ -565,6 +632,15 @@ class LoginLimiter:
         self.lock_count.pop(ip, None)
         self.ultimo_errore.pop(ip, None)
         self.entrati.add(ip)
+
+    def sblocca(self, ip: str) -> bool:
+        """Toglie il blocco automatico di un indirizzo (e ne azzera gli errori). False se non era bloccato."""
+        era = self.locked_until.get(ip, 0) > time.monotonic() or self.wait_seconds(ip) > 0
+        self.locked_until.pop(ip, None)
+        self.failures.pop(ip, None)
+        self.lock_count.pop(ip, None)
+        self.ultimo_errore.pop(ip, None)  # fuori anche dal blocco di tutti gli indirizzi con errori recenti
+        return era
 
     def active_locks(self) -> list[tuple[str, int]]:
         now = time.monotonic()

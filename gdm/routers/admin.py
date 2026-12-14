@@ -113,8 +113,17 @@ async def admin_home(request: Request, db: Session = Depends(get_db)):
                      for s in sessioni],
         "eventi": auth.events.recent(15),
         "blocchi": auth.limiter.active_locks(),
+        "bloccati": [(ip, info, _locale(info.get("quando"))) for ip, info in auth.dispositivi_bloccati(db)],
         "firma": firma.elenco(db, sessioni=True), "firma_url": "/admin/api/firma?sessioni=1",
     })
+
+
+def _locale(quando: str | None):
+    """Data salvata in UTC (testo ISO) -> datetime, per ora_locale nei template."""
+    try:
+        return datetime.fromisoformat(quando) if quando else None
+    except ValueError:
+        return None
 
 
 @router.get("/api/firma")
@@ -167,6 +176,33 @@ async def admin_scollega(request: Request, session_id: int, db: Session = Depend
     auth.revoke_session(db, session_id)
     auth.events.add(f"{descr}: scollegato dall'Admin")
     return _torna_alla_home(esito=f"Dispositivo {descr} scollegato: per rientrare deve rifare l'accesso.")
+
+
+@router.post("/dispositivi/{session_id}/blocca")
+async def admin_blocca(request: Request, session_id: int, db: Session = Depends(get_db)):
+    """Blocca l'indirizzo di un dispositivo collegato: lo scollega e non può più aprire nessuna pagina."""
+    require_localhost(request)
+    from gdm.models import AccessSession, Account
+    s = db.get(AccessSession, session_id)
+    if s is None:
+        return _torna_alla_home(errore="Dispositivo non più collegato: non è stato bloccato.")
+    if not s.ip:
+        return _torna_alla_home(errore="Indirizzo del dispositivo sconosciuto: non è stato bloccato.")
+    account = db.get(Account, s.account_id) if s.account_id else None
+    nota = " · ".join(x for x in (_descrivi_browser(s.user_agent), account.username if account else "") if x)
+    ip = s.ip
+    n = auth.blocca(db, ip, nota)
+    altri = f" (scollegati {n} dispositivi con questo indirizzo)" if n > 1 else ""
+    return _torna_alla_home(esito=f"Dispositivo {ip} bloccato{altri}: non può più collegarsi finché non lo sblocchi.")
+
+
+@router.post("/dispositivi/sblocca")
+async def admin_sblocca_dispositivo(request: Request, ip: str = Form(""), db: Session = Depends(get_db)):
+    """Sblocca un indirizzo: bloccato dall'Admin o in automatico per troppi tentativi errati."""
+    require_localhost(request)
+    if not auth.sblocca(db, ip.strip()):
+        return _torna_alla_home(errore=f"{ip.strip() or 'Indirizzo'} non era bloccato.")
+    return _torna_alla_home(esito=f"Dispositivo {ip.strip()} sbloccato: può di nuovo collegarsi e fare l'accesso.")
 
 
 @router.post("/dispositivi/scollega-tutti")

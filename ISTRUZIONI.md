@@ -190,6 +190,11 @@ smettono di funzionare quando la gara viene archiviata. Sono nei backup della ga
 - Ogni accesso crea una sessione per quel dispositivo, che scade dopo 30 giorni senza uso.
 - In **Dispositivi collegati** (home Admin) si vedono indirizzo, browser, account e ultima attività di ognuno;
   si può scollegare un dispositivo o tutti. Cambiando la password di un account si scollegano i suoi.
+- **Bloccare un dispositivo**: «Blocca» accanto a un dispositivo collegato lo scollega e da quel momento il suo
+  indirizzo non apre nessuna pagina, nemmeno quella di accesso (vede «Dispositivo bloccato»). Il blocco resta anche
+  riavviando il programma e si toglie con «Sblocca» nell'elenco **Dispositivi bloccati**, dove compaiono anche gli
+  indirizzi bloccati in automatico per troppi tentativi errati. Con la pulizia dopo 24 ore senza attività i blocchi
+  dell'Admin si azzerano (alla gara successiva il router può dare quell'indirizzo a un altro dispositivo).
 - **Dopo 24 ore senza attività** dei dispositivi la password di admin viene cancellata e tutti vengono
   scollegati, anche se il programma è rimasto spento. La home Admin mostra quando succederà; per la gara
   successiva se ne imposta una nuova. Gli account delle gare non cambiano.
