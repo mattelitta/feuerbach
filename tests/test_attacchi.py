@@ -205,14 +205,22 @@ check("viewer dei display: nomi di squadre, città, problemi e vista sempre pass
 
 # Nel browser vero (se c'è Playwright): sul computer server il display ha l'accesso completo, quindi uno script
 # nel nome di una squadra potrebbe comandare l'Admin.
+req("/admin/gara/1")  # crea il display pubblico (serve anche ai controlli che seguono)
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error as PlaywrightError, sync_playwright
 except ImportError:
     sync_playwright = None
     skip("Playwright non installato: XSS nel browser non verificata (resta il controllo sul codice)")
 if sync_playwright:
+    with sync_playwright() as pw:
+        try:
+            pw.chromium.launch().close()
+        except PlaywrightError:
+            sync_playwright = None
+            skip("Chromium per Playwright non installato (py -m playwright install chromium): XSS nel browser "
+                 "non verificata (resta il controllo sul codice)")
+if sync_playwright:
     ESCA = '<img src=x onerror="window.__xss=(window.__xss||0)+1">'
-    req("/admin/gara/1")  # crea il display pubblico
     disp = db("SELECT id FROM displays WHERE competition_id=1 AND is_public=1")[0][0]
     db("UPDATE teams SET name=?, city=? WHERE competition_id=1 AND number=2", (ESCA + "Eulero", ESCA))
     db("UPDATE problems SET name=? WHERE competition_id=1 AND number=2", (ESCA + "Geometria",))
