@@ -288,10 +288,10 @@ check("password di admin: PBKDF2-SHA256 con almeno 600000 iterazioni (OWASP), in
       iterazioni is not None and iterazioni >= 600_000, f"impronta salvata: {str(admin[1])[:30]}…")
 
 deboli = {}
-for prova in ("password1", "matematica2026", "feuerbach-feuerbach", "aaaaaaaaaaaaaaaaaaaa", "123456789012345678"):
+for prova in ("password1", "gauss7", "feuerbach-feuerbach", "aaaaaaaaaaaaaaaaaaaa", "123456789012345678", "aabbaabb"):
     st, h, _ = req("/admin/password-accesso", {"password": prova})
     deboli[prova] = "errore=" in h.get("location", "")
-check("password di admin deboli rifiutate (meno di 15 caratteri, ripetizioni, nome del programma)",
+check("password di admin deboli rifiutate (meno di 8 caratteri, ripetizioni, nome del programma, parole ovvie)",
       all(deboli.values()), str(deboli))
 req("/admin/password-accesso", {"password": PASSWORD_BUONA})
 

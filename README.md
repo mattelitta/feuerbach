@@ -42,8 +42,8 @@ I dati sono in `Documenti\Gare di Mate`.
 
 ## Una gara in breve
 
-1. **Admin**: crea la gara, inserisce squadre e problemi, imposta la password di admin (almeno 15 caratteri,
-   per esempio tre o quattro parole) e, se servono, gli account delle squadre (pagina **Accessi**).
+1. **Admin**: crea la gara, inserisce squadre e problemi, imposta la password di admin (almeno 8 caratteri,
+   meglio se più lunga) e, se servono, gli account delle squadre (pagina **Accessi**).
 2. **Dispositivi**: si collegano all'indirizzo mostrato dall'Admin con un account; i display si assegnano in
    **Regia**.
 3. **Avvio**: «Prepara l'avvio…» → «Avvia ora».

@@ -40,9 +40,10 @@ SESSION_MAX_IDLE = timedelta(days=30)   # una sessione inutilizzata per 30 giorn
 COOKIE_MAX_AGE = 30 * 24 * 3600
 LAST_SEEN_EVERY = 30                    # secondi tra un aggiornamento di last_seen e il successivo
 LOOPBACK = ("127.0.0.1", "::1")
-# Password di admin: è l'unico fattore che apre tutto dalla rete, quindi almeno 15 caratteri (NIST SP 800-63B-4,
-# 2025: minimo per le password usate da sole), per esempio tre o quattro parole.
-MIN_PASSWORD = 15
+# Password di admin: almeno 8 caratteri (scelta dell'utente, 2026-12-14: 15, il minimo NIST SP 800-63B-4 per le
+# password usate da sole, era scomodo da scrivere sui tablet), più i controlli su ripetizioni e parole ovvie qui
+# sotto. Dalla rete i tentativi sono pochi (dopo 5 errori l'indirizzo è bloccato, sempre più a lungo).
+MIN_PASSWORD = 8
 # Parole che rendono una password facile da indovinare: il nome del programma e dell'account, le più comuni
 # (NIST chiede di controllare almeno le parole legate al servizio e quelle note come usate spesso).
 PAROLE_VIETATE = ("feuerbach", "admin", "password", "qwerty", "12345")
@@ -145,8 +146,8 @@ def _iterazioni(salvata: str) -> tuple[int, str]:
 def problema_password(password: str) -> str | None:
     """Perché una nuova password di admin non va bene (None se va bene)."""
     if len(password) < MIN_PASSWORD:
-        return (f"La password deve avere almeno {MIN_PASSWORD} caratteri: per esempio tre o quattro parole "
-                "separate da spazi o trattini.")
+        return (f"La password deve avere almeno {MIN_PASSWORD} caratteri (meglio se più lunga: per esempio due o "
+                "tre parole separate da spazi o trattini).")
     if len(set(password.lower())) < 6:
         return "La password è troppo ripetitiva: usare parole diverse."
     minuscola = password.lower()

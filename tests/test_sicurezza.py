@@ -104,7 +104,7 @@ check("remoto su HTTP: anche gli invii vengono rimandati (307), non eseguiti", s
 # --- password e sessioni ---
 req("/admin/password-accesso", {"password": PASSWORD})
 st, h, _ = req("/admin/password-accesso", {"password": "corta"})
-check("password sotto i 15 caratteri rifiutata con avviso", "errore=" in h["location"])
+check("password sotto gli 8 caratteri rifiutata con avviso", "errore=" in h["location"])
 check("la password rifiutata non sostituisce quella valida", entra(opener())[0] == 303)
 
 a, b_ = opener(), opener()

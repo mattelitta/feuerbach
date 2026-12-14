@@ -137,10 +137,10 @@ pagine di lavoro non lo usano. Viaggia con la gara in copie, esportazioni e back
 
 ### 3.4 Account e display
 
-- **Password di admin**: si imposta nella home Admin. Serve ai dispositivi dello staff e apre tutto, quindi deve
-  essere lunga almeno 15 caratteri (per esempio tre o quattro parole separate da spazi: «gatto lampada nuvola 7»),
-  non troppo ripetitiva e senza «feuerbach», «admin», «password», «qwerty» o «12345». Le password già impostate
-  con una versione precedente continuano a valere finché non si cambiano.
+- **Password di admin**: si imposta nella home Admin. Serve ai dispositivi dello staff e apre tutto: almeno 8
+  caratteri (meglio se più lunga, per esempio due o tre parole separate da spazi: «gatto lampada 7»), non troppo
+  ripetitiva (almeno 6 caratteri diversi) e senza «feuerbach», «admin», «password», «qwerty» o «12345». Le password
+  già impostate con una versione precedente continuano a valere finché non si cambiano.
 - **Account delle squadre**: nella pagina **Accessi** della gara, anche uno per ogni squadra con un clic; si
   possono stampare le credenziali su schede da ritagliare. Vedi [Account](#42-account).
 - **Display**: ogni gara ha già un display **Pubblico** (da abilitare nei parametri, vedi
